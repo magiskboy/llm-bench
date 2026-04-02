@@ -1,0 +1,9 @@
+.git
+README.md
+.venv
+benchmarks
+docker-compose.yaml
+Dockerfile
+docker-compose.override.yaml
+node_modules
+.specstory

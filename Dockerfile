@@ -1,0 +1,26 @@
+FROM node:22.22-trixie-slim AS web-builder
+WORKDIR /app
+COPY vtbench/web/package.json .
+COPY vtbench/web/yarn.lock .
+RUN corepack enable && corepack prepare yarn@1.22.22 --activate
+RUN yarn install --frozen-lockfile
+COPY vtbench/web/ .
+RUN yarn build
+
+FROM python:3.12-slim-trixie
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
+
+WORKDIR /app
+
+COPY pyproject.toml uv.lock .
+
+ENV UV_NO_DEV=1
+ENV PYTHONPATH=/app
+
+RUN uv sync --frozen --no-dev
+
+COPY vtbench/ vtbench/
+RUN rm -rf vtbench/web
+COPY --from=web-builder /app/dist/ vtbench/web/dist/
+
+CMD ["uv", "run", "uvicorn", "vtbench.main:app", "--host", "0.0.0.0", "--port", "8000"]

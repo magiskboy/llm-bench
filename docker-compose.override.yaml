@@ -1,0 +1,26 @@
+# Local development: merge with docker-compose.yaml.
+# Run: docker compose watch
+# - API: http://localhost:8000  (uvicorn --reload)
+# - Web + HMR: http://localhost:5173  (proxies /api and /health to the API)
+
+services:
+  app:
+    build:
+      dockerfile: Dockerfile.dev
+    ports:
+      - "5173:5173"
+    environment:
+      CHOKIDAR_USEPOLLING: "true"
+    develop:
+      watch:
+        - action: sync
+          path: ./vtbench
+          target: /app/vtbench
+        - action: sync
+          path: ./pyproject.toml
+          target: /app/pyproject.toml
+        - action: sync
+          path: ./uv.lock
+          target: /app/uv.lock
+        - action: rebuild
+          path: ./Dockerfile.dev

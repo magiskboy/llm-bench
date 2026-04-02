@@ -1,0 +1,6 @@
+[submodule "benchmarks/human-eval"]
+	path = benchmarks/human-eval
+	url = git@github.com:openai/human-eval
+[submodule "benchmarks/SWE-bench"]
+	path = benchmarks/SWE-bench
+	url = git@github.com:swe-bench/SWE-bench

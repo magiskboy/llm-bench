@@ -1,0 +1,29 @@
+# Dev image: Python API (uvicorn --reload) + Vite dev server (HMR) in one container.
+FROM node:22.22-trixie-slim AS node_upstream
+
+FROM python:3.12-slim-trixie
+
+COPY --from=node_upstream /usr/local/bin/node /usr/local/bin/node
+COPY --from=node_upstream /opt/yarn-v1.22.22 /opt/yarn-v1.22.22
+RUN ln -sf /opt/yarn-v1.22.22/bin/yarn /usr/local/bin/yarn \
+    && ln -sf /opt/yarn-v1.22.22/bin/yarnpkg /usr/local/bin/yarnpkg
+
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
+
+WORKDIR /app
+
+COPY pyproject.toml uv.lock .
+
+ENV PYTHONPATH=/app
+
+RUN uv sync --frozen
+
+COPY vtbench/ vtbench/
+
+WORKDIR /app/vtbench/web
+RUN yarn install --frozen-lockfile
+WORKDIR /app
+
+EXPOSE 8000 5173
+
+CMD ["sh", "-c", "cd /app/vtbench/web && yarn dev --host 0.0.0.0 --port 5173 & exec uv run uvicorn vtbench.main:app --host 0.0.0.0 --port 8000 --reload --reload-dir /app/vtbench"]

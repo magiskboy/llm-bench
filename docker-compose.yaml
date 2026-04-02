@@ -1,0 +1,32 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      VTBENCH_DATABASE_URL: postgresql://vtnet:vtnet@db:5432/vtnet
+    ports:
+      - 8000:8000
+    networks:
+      - vtnet
+    depends_on:
+      - db
+
+  db:
+    image: postgres:17-alpine
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    environment:
+      POSTGRES_USER: vtnet
+      POSTGRES_PASSWORD: vtnet
+      POSTGRES_DB: vtnet
+    ports:
+      - 5432:5432
+    networks:
+      - vtnet
+
+networks:
+  vtnet:
+
+volumes:
+  db_data:
