@@ -16,6 +16,10 @@ COPY pyproject.toml uv.lock .
 
 ENV PYTHONPATH=/app
 
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends docker-cli docker.io ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
 RUN uv sync --frozen
 
 COPY vtbench/ vtbench/

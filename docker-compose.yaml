@@ -5,6 +5,8 @@ services:
       dockerfile: Dockerfile
     environment:
       VTBENCH_DATABASE_URL: postgresql://vtnet:vtnet@db:5432/vtnet
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
     ports:
       - 8000:8000
     networks:

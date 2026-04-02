@@ -7,8 +7,12 @@ requires-python = ">=3.11"
 dependencies = [
     "asyncpg>=0.31.0",
     "fastapi>=0.135.3",
+    "fire>=0.7.1",
+    "numpy>=2.4.4",
     "openai>=2.30.0",
     "pydantic>=2.12.5",
     "pydantic-settings>=2.13.1",
+    "swebench>=4.1.0",
+    "tqdm>=4.67.3",
     "uvicorn>=0.42.0",
 ]
