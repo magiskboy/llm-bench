@@ -1,0 +1,7 @@
+- Frontend is a SPA
+- Don't modify vtbench/web/components/ui
+- Use atomic components in vtbench/web/components/ui
+- Use tanstack router to manage screens
+- Before run any yarn command, let's set node version is 22.22 via nvm use 22.22
+- Backend is used FastAPI and asyncpg as db lib
+- Run in development: docker compose watch
