@@ -11,6 +11,7 @@ services:
       - "5173:5173"
     environment:
       CHOKIDAR_USEPOLLING: "true"
+      VTBENCH_REDIS_URL: redis://redis:6379/0
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
     develop:
@@ -26,3 +27,22 @@ services:
           target: /app/uv.lock
         - action: rebuild
           path: ./Dockerfile.dev
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    command: ["uv", "run", "rq", "worker", "vtbench", "--url", "redis://redis:6379/0"]
+    environment:
+      VTBENCH_DATABASE_URL: postgresql://vtnet:vtnet@db:5432/vtnet
+      VTBENCH_REDIS_URL: redis://redis:6379/0
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    depends_on:
+      - db
+      - redis
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"

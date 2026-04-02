@@ -5,6 +5,7 @@ services:
       dockerfile: Dockerfile
     environment:
       VTBENCH_DATABASE_URL: postgresql://vtnet:vtnet@db:5432/vtnet
+      VTBENCH_REDIS_URL: redis://redis:6379/0
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
     ports:
@@ -13,6 +14,23 @@ services:
       - vtnet
     depends_on:
       - db
+      - redis
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      VTBENCH_DATABASE_URL: postgresql://vtnet:vtnet@db:5432/vtnet
+      VTBENCH_REDIS_URL: redis://redis:6379/0
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      - vtnet
+    depends_on:
+      - db
+      - redis
+    command: ["uv", "run", "rq", "worker", "vtbench", "--url", "redis://redis:6379/0"]
 
   db:
     image: postgres:17-alpine
@@ -24,6 +42,13 @@ services:
       POSTGRES_DB: vtnet
     ports:
       - 5432:5432
+    networks:
+      - vtnet
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - 6379:6379
     networks:
       - vtnet
 
