@@ -67,8 +67,6 @@ def _run_join_to_dict(run: PipelineRun, pipe: Pipeline) -> dict[str, Any]:
     return d
 
 
-# --- LLM endpoints ---
-
 
 async def create_llm_endpoint(
     session: AsyncSession,
@@ -136,9 +134,6 @@ async def delete_llm_endpoint(session: AsyncSession, endpoint_id: UUID) -> bool:
     await session.delete(ep)
     await session.commit()
     return True
-
-
-# --- Pipelines ---
 
 
 async def count_pipeline_runs(session: AsyncSession, pipeline_id: UUID) -> int:
@@ -223,9 +218,6 @@ async def delete_pipeline(session: AsyncSession, pipeline_id: UUID) -> bool:
     await session.delete(p)
     await session.commit()
     return True
-
-
-# --- Runs ---
 
 
 async def create_run(
