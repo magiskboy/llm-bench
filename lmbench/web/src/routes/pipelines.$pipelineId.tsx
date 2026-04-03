@@ -51,7 +51,7 @@ function PipelineDetailPage() {
     queryKey: qk.runs(100),
     queryFn: () => lmbenchApi.runs.list(100),
     enabled: !isCompareRoute,
-    refetchInterval: 10_000,
+    refetchInterval: 2000,
   })
 
   const deleteMutation = useMutation({
@@ -127,10 +127,10 @@ function PipelineDetailPage() {
               variant="outline"
               disabled={selectedRunIds.size < 2 || hasNonSucceededSelected}
               onClick={() =>
-                void navigate({
-                  to: '/pipelines/$pipelineId/compare',
-                  params: { pipelineId },
-                  search: { runs: [...selectedRunIds].join(',') },
+                void navigate({//@ts-expect-error IDE can desync route-path typing before typegen refresh.
+                  to: '/pipelines/$pipelineId/compare', //@ts-ignore
+                  params: { pipelineId }, //@ts-ignore
+                  search: { runs: [...selectedRunIds].join(',') }, 
                 })
               }
             >

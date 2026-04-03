@@ -52,6 +52,17 @@ SWEBENCH_OUTPUTS = (
     "under the run workspace."
 )
 
+LIVEBENCH_INPUTS = (
+    "Inputs: `bench_name` (e.g. live_bench/coding or live_bench), release option, and an LLM endpoint. "
+    "Questions can come from HuggingFace (`question_source=huggingface`) or local JSONL files "
+    "(`question_source=jsonl` with `question_files`)."
+)
+
+LIVEBENCH_OUTPUTS = (
+    "Outputs: model answer JSONL files and ground-truth judgment JSONL files under the run workspace, "
+    "plus aggregated mean score metrics."
+)
+
 
 def humaneval_param_fields() -> tuple[ParamFieldSpec, ...]:
     return (
@@ -292,9 +303,122 @@ def swebench_param_fields() -> tuple[ParamFieldSpec, ...]:
     )
 
 
+def livebench_param_fields() -> tuple[ParamFieldSpec, ...]:
+    return (
+        ParamFieldSpec(
+            key="bench_name",
+            label="Benchmark subset(s)",
+            kind="text",
+            required=False,
+            hint="Space/comma separated benchmark paths, e.g. live_bench/coding, live_bench/math. Default: live_bench.",
+            default="live_bench",
+            placeholder="live_bench/coding",
+        ),
+        ParamFieldSpec(
+            key="question_source",
+            label="Question source",
+            kind="text",
+            required=False,
+            hint="huggingface or jsonl. For jsonl mode, provide question_files or bench_name mapped to local data.",
+            default="huggingface",
+            placeholder="huggingface",
+        ),
+        ParamFieldSpec(
+            key="question_files",
+            label="Local question files (jsonl mode)",
+            kind="text",
+            required=False,
+            hint="Space/comma separated absolute paths to question.jsonl files.",
+            placeholder="/abs/path/to/question.jsonl",
+        ),
+        ParamFieldSpec(
+            key="livebench_release_option",
+            label="LiveBench release",
+            kind="text",
+            required=False,
+            hint="Release date string, e.g. 2024-11-25.",
+            default="2024-11-25",
+            placeholder="2024-11-25",
+        ),
+        ParamFieldSpec(
+            key="parallel_requests",
+            label="Parallel inference requests",
+            kind="integer",
+            required=False,
+            hint="Concurrent model API requests during answer generation.",
+            default=1,
+            min_value=1,
+            max_value=256,
+        ),
+        ParamFieldSpec(
+            key="parallel_grading",
+            label="Parallel grading workers",
+            kind="integer",
+            required=False,
+            hint="Concurrent workers for ground-truth scoring.",
+            default=1,
+            min_value=1,
+            max_value=256,
+        ),
+        ParamFieldSpec(
+            key="max_tokens",
+            label="Max tokens",
+            kind="integer",
+            required=False,
+            hint="Maximum output tokens per generation call (default 4096).",
+            default=4096,
+            min_value=16,
+            max_value=32768,
+        ),
+        ParamFieldSpec(
+            key="force_temperature",
+            label="Force temperature",
+            kind="number",
+            required=False,
+            hint="Override task-required temperature.",
+            min_value=0.0,
+            max_value=2.0,
+        ),
+        ParamFieldSpec(
+            key="resume",
+            label="Resume generation",
+            kind="boolean",
+            required=False,
+            hint="Skip already answered questions.",
+            default=False,
+        ),
+        ParamFieldSpec(
+            key="retry_failures",
+            label="Retry failed generations",
+            kind="boolean",
+            required=False,
+            hint="When resuming, regenerate previous $ERROR$ outputs.",
+            default=False,
+        ),
+        ParamFieldSpec(
+            key="resume_grading",
+            label="Resume grading",
+            kind="boolean",
+            required=False,
+            hint="Skip already judged answer IDs.",
+            default=False,
+        ),
+        ParamFieldSpec(
+            key="only_incorrect",
+            label="Re-evaluate incorrect only",
+            kind="boolean",
+            required=False,
+            hint="With resume_grading/resume, re-score only previous score=0 judgments.",
+            default=False,
+        ),
+    )
+
+
 def param_fields_for_benchmark(benchmark_id: str) -> tuple[ParamFieldSpec, ...]:
     if benchmark_id == "humaneval":
         return humaneval_param_fields()
     if benchmark_id == "swebench":
         return swebench_param_fields()
+    if benchmark_id == "livebench":
+        return livebench_param_fields()
     return ()

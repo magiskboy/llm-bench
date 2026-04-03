@@ -23,6 +23,7 @@ services:
       LMBENCH_REDIS_URL: redis://redis:6379/0
       LMBENCH_UPLOAD_DIR: /data/lmbench/uploads
       LMBENCH_RUNS_DIR: /data/lmbench/runs
+      HF_TOKEN: ${HF_TOKEN} # optional
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - ./volumes/app/data:/data

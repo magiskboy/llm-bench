@@ -82,7 +82,7 @@ function RunsListPage() {
   const runs = useQuery({
     queryKey: qk.runs(limit),
     queryFn: () => lmbenchApi.runs.list(limit),
-    refetchInterval: 10_000,
+    refetchInterval: 2000,
   })
 
   const pipelines = useQuery({

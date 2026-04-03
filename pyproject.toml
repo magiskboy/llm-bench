@@ -1,4 +1,4 @@
-[project]
+chs câ[project]
 name = "vt-bench"
 version = "0.1.0"
 description = "Add your description here"
@@ -9,6 +9,7 @@ dependencies = [
     "asyncpg>=0.31.0",
     "fastapi>=0.135.3",
     "fire>=0.7.1",
+    "livebench",
     "numpy>=2.4.4",
     "openai>=2.30.0",
     "pydantic>=2.12.5",
@@ -21,3 +22,6 @@ dependencies = [
     "tqdm>=4.67.3",
     "uvicorn>=0.42.0",
 ]
+
+[tool.uv.sources]
+livebench = { git = "https://github.com/LiveBench/LiveBench.git" }

@@ -18,7 +18,7 @@ ENV UV_NO_DEV=1
 ENV PYTHONPATH=/app
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends docker-cli docker.io ca-certificates \
+    && apt-get install -y --no-install-recommends docker-cli docker.io ca-certificates git \
     && rm -rf /var/lib/apt/lists/*
 
 RUN uv sync --frozen --no-dev
