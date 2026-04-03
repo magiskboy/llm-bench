@@ -57,6 +57,9 @@ export const vtbenchApi = {
   runs: {
     list: (limit: number) => apiFetch<PipelineRunOut[]>(`/api/runs?limit=${encodeURIComponent(limit)}`),
     get: (runId: UUID) => apiFetch<PipelineRunOut>(`/api/runs/${runId}`),
+    /** Same-origin URL for `<a download>` or `window.location`. */
+    artifactDownloadUrl: (runId: UUID, artifactIndex: number) =>
+      `/api/runs/${encodeURIComponent(runId)}/artifacts/${artifactIndex}`,
   },
 
   health: () => apiFetch<unknown>('/health'),

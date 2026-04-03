@@ -76,6 +76,26 @@ export type PipelineRunStartOut = {
   rq_job_id: string
 }
 
+/** Artifact entry stored on a finished run (worker sets name + path). */
+export type RunArtifactOut = {
+  name: string
+  path: string
+}
+
+export type PrimaryMetricOut = {
+  key: string
+  value: number | string
+  unit?: string | null
+  higher_is_better?: boolean
+}
+
+/** Normalized summary from adapters (may include extra keys). */
+export type RunSummaryOut = {
+  benchmark_type?: string
+  primary_metrics?: PrimaryMetricOut[]
+  metadata?: Record<string, unknown>
+} & Record<string, unknown>
+
 export type PipelineRunOut = {
   id: UUID
   pipeline_id: UUID
@@ -85,7 +105,7 @@ export type PipelineRunOut = {
   started_at: ISODateTime | null
   finished_at: ISODateTime | null
   error: string | null
-  summary: Record<string, unknown> | null
-  artifacts: Array<Record<string, unknown>> | null
+  summary: RunSummaryOut | null
+  artifacts: RunArtifactOut[] | null
 }
 

@@ -6,6 +6,7 @@ from typing import Any
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, File, HTTPException, Response, UploadFile, status
+from fastapi.responses import FileResponse
 
 from vtbench.adapters.registry import canonical_benchmark_type, list_benchmark_types
 from vtbench.models import (
@@ -311,3 +312,62 @@ async def get_run_api(run_id: UUID) -> Any:
     if not row:
         raise HTTPException(status_code=404, detail="Run not found")
     return row
+
+
+def _artifact_path_allowed(resolved: Path) -> bool:
+    """Only serve files under configured runs or upload dirs (defense in depth)."""
+    try:
+        runs_root = Path(settings.runs_dir).resolve()
+        uploads_root = Path(settings.upload_dir).resolve()
+    except OSError:
+        return False
+    try:
+        resolved.relative_to(runs_root)
+        return True
+    except ValueError:
+        pass
+    try:
+        resolved.relative_to(uploads_root)
+        return True
+    except ValueError:
+        pass
+    return False
+
+
+@router.get("/runs/{run_id}/artifacts/{artifact_index}")
+async def download_run_artifact_api(run_id: UUID, artifact_index: int) -> Any:
+    if artifact_index < 0:
+        raise HTTPException(status_code=400, detail="Invalid artifact index")
+    pool = get_pool()
+    row = await get_run(pool, run_id)
+    if not row:
+        raise HTTPException(status_code=404, detail="Run not found")
+    artifacts = row.get("artifacts")
+    if not isinstance(artifacts, list) or artifact_index >= len(artifacts):
+        raise HTTPException(status_code=404, detail="Artifact not found")
+    item = artifacts[artifact_index]
+    if not isinstance(item, dict):
+        raise HTTPException(status_code=404, detail="Artifact not found")
+    raw_path = item.get("path")
+    if not isinstance(raw_path, str) or not raw_path.strip():
+        raise HTTPException(status_code=404, detail="Artifact path missing")
+    try:
+        resolved = Path(raw_path).resolve()
+    except OSError as e:
+        raise HTTPException(status_code=404, detail="Artifact path invalid") from e
+    if not _artifact_path_allowed(resolved):
+        raise HTTPException(status_code=403, detail="Artifact path not allowed")
+    if not resolved.is_file():
+        raise HTTPException(status_code=404, detail="Artifact file not found on server")
+    name = item.get("name")
+    suffix = resolved.suffix
+    if isinstance(name, str) and name.strip():
+        safe = "".join(c for c in name.strip() if c not in '<>:"/\\|?*')[:120]
+        download_name = f"{safe}{suffix}" if safe else resolved.name
+    else:
+        download_name = resolved.name
+    return FileResponse(
+        path=str(resolved),
+        filename=download_name,
+        media_type="application/octet-stream",
+    )
