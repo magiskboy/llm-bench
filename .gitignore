@@ -16,8 +16,6 @@ dist/
 downloads/
 eggs/
 .eggs/
-lib/
-!./vtbench/web/src/lib/
 lib64/
 parts/
 sdist/
