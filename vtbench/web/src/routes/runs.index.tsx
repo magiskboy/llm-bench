@@ -1,6 +1,7 @@
 import * as React from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
+import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react'
 
 import type { UUID } from '@/lib/api/types'
 import { vtbenchApi } from '@/lib/api/vtbench'
@@ -10,6 +11,13 @@ import { RunStatusBadge } from '@/components/app/RunStatusBadge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import {
   Table,
   TableBody,
   TableCell,
@@ -17,14 +25,59 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { cn } from '@/lib/utils'
 
 export const Route = createFileRoute('/runs/')({
   component: RunsListPage,
 })
 
+const FILTER_ALL = '__all__' as const
+
+type SortKey = 'created_at' | 'status' | 'pipeline'
+
+function SortColumnHeader({
+  label,
+  active,
+  dir,
+  onClick,
+  className,
+}: {
+  label: string
+  active: boolean
+  dir: 'asc' | 'desc'
+  onClick: () => void
+  className?: string
+}) {
+  return (
+    <button
+      type="button"
+      className={cn(
+        '-mx-2 -my-1 inline-flex items-center gap-1 rounded-md px-2 py-1 text-left text-sm font-medium hover:bg-muted/80',
+        className,
+      )}
+      onClick={onClick}
+    >
+      {label}
+      {active ? (
+        dir === 'asc' ? (
+          <ArrowUp className="size-3.5 shrink-0 opacity-70" aria-hidden />
+        ) : (
+          <ArrowDown className="size-3.5 shrink-0 opacity-70" aria-hidden />
+        )
+      ) : (
+        <ArrowUpDown className="size-3.5 shrink-0 opacity-35" aria-hidden />
+      )}
+    </button>
+  )
+}
+
 function RunsListPage() {
   const [limitText, setLimitText] = React.useState('50')
   const [q, setQ] = React.useState('')
+  const [pipelineFilter, setPipelineFilter] = React.useState<string>(FILTER_ALL)
+  const [statusFilter, setStatusFilter] = React.useState<string>(FILTER_ALL)
+  const [sortKey, setSortKey] = React.useState<SortKey>('created_at')
+  const [sortDir, setSortDir] = React.useState<'asc' | 'desc'>('desc')
   const limit = Math.min(200, Math.max(1, Number(limitText || 50)))
 
   const runs = useQuery({
@@ -44,7 +97,35 @@ function RunsListPage() {
     return map
   }, [pipelines.data])
 
+  const pipelinesSorted = React.useMemo(() => {
+    return [...(pipelines.data ?? [])].sort((a, b) => a.name.localeCompare(b.name))
+  }, [pipelines.data])
+
+  const statusOptions = React.useMemo(() => {
+    const set = new Set<string>()
+    for (const r of runs.data ?? []) set.add(r.status)
+    return Array.from(set).sort((a, b) => a.localeCompare(b))
+  }, [runs.data])
+
+  React.useEffect(() => {
+    if (
+      pipelineFilter !== FILTER_ALL &&
+      !pipelinesSorted.some((p) => p.id === pipelineFilter)
+    ) {
+      setPipelineFilter(FILTER_ALL)
+    }
+  }, [pipelinesSorted, pipelineFilter])
+
+  React.useEffect(() => {
+    if (statusFilter !== FILTER_ALL && !statusOptions.includes(statusFilter)) {
+      setStatusFilter(FILTER_ALL)
+    }
+  }, [statusOptions, statusFilter])
+
   const filtered = (runs.data ?? []).filter((r) => {
+    if (pipelineFilter !== FILTER_ALL && r.pipeline_id !== pipelineFilter) return false
+    if (statusFilter !== FILTER_ALL && r.status !== statusFilter) return false
+
     const s = q.trim().toLowerCase()
     if (!s) return true
     const pipeName = pipelineNameById.get(r.pipeline_id) ?? ''
@@ -56,6 +137,35 @@ function RunsListPage() {
     )
   })
 
+  function handleSort(next: SortKey) {
+    if (sortKey === next) {
+      setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))
+    } else {
+      setSortKey(next)
+      setSortDir(next === 'created_at' ? 'desc' : 'asc')
+    }
+  }
+
+  const sortedRows = React.useMemo(() => {
+    const list = [...filtered]
+    const m = sortDir === 'asc' ? 1 : -1
+    list.sort((a, b) => {
+      let cmp = 0
+      if (sortKey === 'created_at') {
+        cmp = new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+      } else if (sortKey === 'status') {
+        cmp = a.status.localeCompare(b.status)
+      } else {
+        const na = pipelineNameById.get(a.pipeline_id) ?? a.pipeline_id
+        const nb = pipelineNameById.get(b.pipeline_id) ?? b.pipeline_id
+        cmp = na.localeCompare(nb) || a.pipeline_id.localeCompare(b.pipeline_id)
+      }
+      if (cmp !== 0) return cmp * m
+      return a.id.localeCompare(b.id)
+    })
+    return list
+  }, [filtered, sortKey, sortDir, pipelineNameById])
+
   return (
     <div className="space-y-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
@@ -66,6 +176,36 @@ function RunsListPage() {
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <Select
+            value={pipelineFilter}
+            onValueChange={setPipelineFilter}
+            disabled={pipelines.isLoading}
+          >
+            <SelectTrigger className="h-8 w-full min-w-0 sm:w-52">
+              <SelectValue placeholder="Pipeline" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={FILTER_ALL}>All pipelines</SelectItem>
+              {pipelinesSorted.map((p) => (
+                <SelectItem key={p.id} value={p.id}>
+                  {p.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select value={statusFilter} onValueChange={setStatusFilter}>
+            <SelectTrigger className="h-8 w-full min-w-0 sm:w-44">
+              <SelectValue placeholder="Status" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={FILTER_ALL}>All statuses</SelectItem>
+              {statusOptions.map((st) => (
+                <SelectItem key={st} value={st}>
+                  {st}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           <Input
             placeholder="Search run/pipeline/status…"
             value={q}
@@ -91,10 +231,31 @@ function RunsListPage() {
           <TableHeader>
             <TableRow>
               <TableHead>Run ID</TableHead>
-              <TableHead>Pipeline</TableHead>
+              <TableHead>
+                <SortColumnHeader
+                  label="Pipeline"
+                  active={sortKey === 'pipeline'}
+                  dir={sortDir}
+                  onClick={() => handleSort('pipeline')}
+                />
+              </TableHead>
               <TableHead>Pipeline ID</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead>Created</TableHead>
+              <TableHead>
+                <SortColumnHeader
+                  label="Status"
+                  active={sortKey === 'status'}
+                  dir={sortDir}
+                  onClick={() => handleSort('status')}
+                />
+              </TableHead>
+              <TableHead>
+                <SortColumnHeader
+                  label="Created"
+                  active={sortKey === 'created_at'}
+                  dir={sortDir}
+                  onClick={() => handleSort('created_at')}
+                />
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -110,8 +271,8 @@ function RunsListPage() {
                   {String(runs.error)}
                 </TableCell>
               </TableRow>
-            ) : filtered.length ? (
-              filtered.map((r) => (
+            ) : sortedRows.length ? (
+              sortedRows.map((r) => (
                 <TableRow key={r.id}>
                   <TableCell className="max-w-[min(40vw,20rem)] truncate font-mono text-xs">
                     <Link

@@ -164,10 +164,6 @@ export function PipelineForm({
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-muted-foreground">
-        Define how a benchmark run will be executed.
-      </p>
-
       <div className="flex w-full min-w-0 flex-col space-y-4">
         <Field label="Name">
           <Input
@@ -266,13 +262,6 @@ export function PipelineForm({
           </Select>
         </Field>
         <div className="w-full space-y-4">
-          <div className="flex items-center gap-1.5">
-            <div className="text-sm font-medium">Benchmark parameters</div>
-            <HintTrigger aria-label="About benchmark parameters">
-              Required and optional fields depend on the benchmark type. Uploads are stored on the server path
-              returned by the API (shared with workers when using Docker volumes).
-            </HintTrigger>
-          </div>
           <BenchmarkParamsForm
             fields={selectedSpec?.param_fields ?? []}
             params={(form.params ?? {}) as Record<string, unknown>}
