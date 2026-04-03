@@ -26,7 +26,7 @@ export function AppShell() {
         >
           <div className="flex h-full flex-col p-4 md:w-56">
             <div className="px-1 py-1">
-              <div className="text-sm font-semibold leading-none tracking-tight">LMBench</div>
+              <div className="text-2xl font-semibold leading-none tracking-tight">LMBench</div>
             </div>
             <Separator className="my-3" />
             <nav className="flex flex-row flex-wrap gap-1 md:flex-col md:flex-nowrap">
@@ -38,7 +38,6 @@ export function AppShell() {
                     key={item.to}
                     asChild
                     variant={isActive ? 'secondary' : 'ghost'}
-                    size="sm"
                     className={cn('justify-start gap-2 md:w-full', isActive && 'font-medium')}
                   >
                     <Link to={item.to}>

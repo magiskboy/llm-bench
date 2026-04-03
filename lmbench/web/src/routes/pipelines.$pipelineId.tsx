@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { createFileRoute, Link, Outlet, useNavigate, useRouterState } from '@tanstack/react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Copy, GitCompare, Play, RefreshCw, Trash2 } from 'lucide-react'
+import { Copy, GitCompare, Play, Trash2 } from 'lucide-react'
 
 import type { UUID } from '@/lib/api/types'
 import { lmbenchApi } from '@/lib/api/vtbench'
@@ -30,6 +30,7 @@ export const Route = createFileRoute('/pipelines/$pipelineId')({
 })
 
 const MAX_COMPARE_RUNS = 12
+const COMPARE_SUCCESS_STATUS = 'succeeded'
 
 function PipelineDetailPage() {
   const { pipelineId } = Route.useParams()
@@ -50,6 +51,7 @@ function PipelineDetailPage() {
     queryKey: qk.runs(100),
     queryFn: () => lmbenchApi.runs.list(100),
     enabled: !isCompareRoute,
+    refetchInterval: 10_000,
   })
 
   const deleteMutation = useMutation({
@@ -65,6 +67,15 @@ function PipelineDetailPage() {
     const list = runs.data ?? []
     return list.filter((r) => r.pipeline_id === pipelineId)
   }, [runs.data, pipelineId])
+
+  const runsById = React.useMemo(() => new Map(myRuns.map((r) => [r.id, r])), [myRuns])
+  const hasNonSucceededSelected = React.useMemo(
+    () =>
+      [...selectedRunIds].some(
+        (id) => runsById.get(id)?.status !== COMPARE_SUCCESS_STATUS,
+      ),
+    [runsById, selectedRunIds],
+  )
 
   const toggleRunSelected = React.useCallback((id: UUID) => {
     setSelectedRunIds((prev) => {
@@ -101,23 +112,13 @@ function PipelineDetailPage() {
               Pipelines
             </Link>
             <span className="mx-2">/</span>
-            <span className="text-foreground">Detail</span>
+            <span className="text-foreground font-mono">{pipelineId}</span>
           </div>
-          <div className="mt-1 text-2xl font-semibold tracking-tight">
+          <div className="mt-1 text-xl font-semibold tracking-tight">
             {pipeline.data?.name ?? 'Pipeline'}
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="outline"
-            onClick={() => {
-              pipeline.refetch().catch(() => {})
-              runs.refetch().catch(() => {})
-            }}
-          >
-            <RefreshCw className="h-4 w-4" />
-            Refresh
-          </Button>
           <StartRunDialog pipelineId={pipelineId} disabled={!pipeline.data}>
             <Button type="button">
               <Play className="h-4 w-4" />
@@ -128,7 +129,7 @@ function PipelineDetailPage() {
             <Button
               type="button"
               variant="outline"
-              disabled={selectedRunIds.size < 2}
+              disabled={selectedRunIds.size < 2 || hasNonSucceededSelected}
               onClick={() =>
                 void navigate({
                   to: '/pipelines/$pipelineId/compare',
@@ -217,11 +218,6 @@ function PipelineDetailPage() {
           <section className="min-w-0 space-y-3">
             <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
               <h2 className="text-sm font-medium text-muted-foreground">Runs</h2>
-              {myRuns.length >= 2 ? (
-                <p className="text-xs text-muted-foreground">
-                  Select two or more runs (max {MAX_COMPARE_RUNS}), then use Compare to open the side-by-side view.
-                </p>
-              ) : null}
             </div>
             <div className="overflow-hidden rounded-xl border bg-card">
               <div className="divide-y">

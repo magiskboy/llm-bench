@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { Link } from '@tanstack/react-router'
 import { useQueries } from '@tanstack/react-query'
-import { BarChart3, Copy } from 'lucide-react'
+import { BarChart3 } from 'lucide-react'
 import {
   Bar,
   BarChart,
@@ -16,14 +16,12 @@ import {
 import type { PipelineRunOut, UUID } from '@/lib/api/types'
 import { lmbenchApi } from '@/lib/api/vtbench'
 import { qk } from '@/lib/queryKeys'
-import { toastSuccess } from '@/lib/notify'
 import {
   deltaSignForGood,
   formatMetricValue,
   isNumericMetricValue,
   metricsArrayToMap,
   unionMetricKeys,
-  runsToTsv,
 } from '@/lib/runComparison'
 import { cn } from '@/lib/utils'
 
@@ -46,21 +44,24 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { RunStatusBadge } from '@/components/app/RunStatusBadge'
+import {
+  RUN_COMPARISON_REPORT_ELEMENT_ID,
+  RunComparisonReportDocument,
+} from '@/components/app/RunComparisonReportDocument'
+import { toastError } from '@/lib/notify'
+import { printElementById } from '@/lib/print'
 
 function shortRunLabel(run: PipelineRunOut): string {
   const d = new Date(run.created_at)
   return d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
 }
 
-function runSubtitle(run: PipelineRunOut): string {
-  const meta = run.metadata
-  if (!meta || Object.keys(meta).length === 0) return run.id.slice(0, 8)
-  const first = Object.entries(meta)[0]
-  return first ? `${first[0]}=${first[1]}` : run.id.slice(0, 8)
-}
-
 function isTerminal(status: string): boolean {
   return ['failed', 'finished', 'success', 'succeeded', 'cancelled'].includes(status)
+}
+
+function isSuccess(status: string): boolean {
+  return status === 'success'
 }
 
 export function RunComparison({
@@ -103,18 +104,10 @@ export function RunComparison({
   }, [runs, baselineId])
 
   const pipelineMismatch = runs.filter((r) => r.pipeline_id !== pipelineId)
+  const nonSuccessRuns = runs.filter((r) => !isSuccess(r.status))
   const metricKeys = React.useMemo(() => unionMetricKeys(runs), [runs])
 
   const baselineRun = runs.find((r) => r.id === baselineId) ?? runs[0]
-
-  const copyTsv = React.useCallback(() => {
-    const getCell = (run: PipelineRunOut, key: string) => {
-      const m = metricsArrayToMap(run.summary).get(key)
-      return m ? formatMetricValue(m.value) : '—'
-    }
-    const text = runsToTsv(metricKeys, runs, getCell)
-    void navigator.clipboard.writeText(text).then(() => toastSuccess('Table copied (TSV)'))
-  }, [metricKeys, runs])
 
   if (runIds.length < 2) {
     return (
@@ -156,11 +149,24 @@ export function RunComparison({
     )
   }
 
+  if (nonSuccessRuns.length > 0) {
+    return (
+      <Card className="border-destructive/40">
+        <CardHeader>
+          <CardTitle className="text-base text-destructive">Only successful runs can be compared</CardTitle>
+          <CardDescription>
+            Remove non-success runs from selection and retry comparison.
+          </CardDescription>
+        </CardHeader>
+      </Card>
+    )
+  }
+
   return (
     <div className="space-y-8">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Compare runs</h1>
+          <h1 className="text-xl font-semibold tracking-tight">Compare runs</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {pipelineName ? (
               <>
@@ -173,9 +179,17 @@ export function RunComparison({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button type="button" variant="outline" size="sm" onClick={copyTsv}>
-            <Copy className="h-4 w-4" />
-            Copy table (TSV)
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              if (!printElementById(RUN_COMPARISON_REPORT_ELEMENT_ID)) {
+                toastError(new Error('Report section is unavailable'), 'Failed to export report')
+              }
+            }}
+          >
+            Export PDF
           </Button>
         </div>
       </div>
@@ -195,15 +209,15 @@ export function RunComparison({
                   ) : null}
                 </div>
                 <CardTitle className="text-sm font-medium leading-snug">{shortRunLabel(r)}</CardTitle>
-                <CardDescription className="font-mono text-xs break-all">{r.id}</CardDescription>
-                <p className="text-xs text-muted-foreground">{runSubtitle(r)}</p>
-                <Link
-                  to="/runs/$runId"
-                  params={{ runId: r.id }}
-                  className="text-xs font-medium text-primary underline-offset-4 hover:underline"
-                >
-                  Open run
-                </Link>
+                <CardDescription className="font-mono text-xs break-all">
+                  <Link
+                    to="/runs/$runId"
+                    params={{ runId: r.id }}
+                    className="text-xs font-medium text-primary underline-offset-4 hover:underline"
+                  >
+                    {r.id}
+                  </Link>
+                </CardDescription>
               </CardHeader>
             </Card>
           ))}
@@ -360,6 +374,10 @@ export function RunComparison({
           </>
         )}
       </section>
+
+      <div className="hidden print:block">
+        <RunComparisonReportDocument pipelineName={pipelineName} runs={runs} baselineId={baselineId} />
+      </div>
     </div>
   )
 }

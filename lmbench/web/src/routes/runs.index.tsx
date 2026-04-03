@@ -8,7 +8,6 @@ import { lmbenchApi } from '@/lib/api/vtbench'
 import { qk } from '@/lib/queryKeys'
 
 import { RunStatusBadge } from '@/components/app/RunStatusBadge'
-import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
   Select,
@@ -176,7 +175,7 @@ function RunsListPage() {
     <div className="space-y-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <div className="text-2xl font-semibold tracking-tight">Runs</div>
+          <div className="text-xl font-semibold tracking-tight">Runs</div>
           <div className="mt-1 text-sm text-muted-foreground">
             Inspect execution status and artifacts.
           </div>
@@ -226,9 +225,6 @@ function RunsListPage() {
             onChange={(e) => setLimitText(e.target.value)}
             className="w-28"
           />
-          <Button variant="outline" onClick={() => runs.refetch()} disabled={runs.isFetching}>
-            {runs.isFetching ? 'Refreshing…' : 'Refresh'}
-          </Button>
         </div>
       </div>
 

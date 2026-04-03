@@ -56,7 +56,7 @@ function PipelinesListPage() {
     <div className="space-y-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <div className="text-2xl font-semibold tracking-tight">Pipelines</div>
+          <div className="text-xl font-semibold tracking-tight">Pipelines</div>
           <div className="mt-1 text-sm text-muted-foreground">
             Create pipelines and start benchmark runs. Edit configuration on each pipeline&apos;s detail page.
           </div>

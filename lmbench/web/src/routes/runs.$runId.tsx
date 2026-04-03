@@ -1,11 +1,11 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
-import { RefreshCw } from 'lucide-react'
 
 import { lmbenchApi } from '@/lib/api/vtbench'
 import { qk } from '@/lib/queryKeys'
 
 import { RunDetailArtifacts } from '@/components/app/RunDetailArtifacts'
+import { RUN_REPORT_ELEMENT_ID, RunReportDocument } from '@/components/app/RunReportDocument'
 import { RunDetailSummary } from '@/components/app/RunDetailSummary'
 import { RunStatusBadge } from '@/components/app/RunStatusBadge'
 import { Button } from '@/components/ui/button'
@@ -16,7 +16,8 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
-import { toastSuccess } from '@/lib/notify'
+import { toastError, toastSuccess } from '@/lib/notify'
+import { printElementById } from '@/lib/print'
 
 function isTerminal(status: string) {
   return (
@@ -83,20 +84,23 @@ function RunDetailPage() {
               Runs
             </Link>
             <span className="mx-2">/</span>
-            <span className="text-foreground">Detail</span>
+            <span className="text-foreground font-mono">{runId}</span>
           </div>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight">Run</h1>
-          <p className="mt-1 max-w-full truncate font-mono text-xs text-muted-foreground cursor-pointer hover:underline" title={runId} onClick={() => {
-            navigator.clipboard.writeText(runId)
-            toastSuccess('Copied to clipboard')
-          }}>
-            {runId}
-          </p>
         </div>
-        <Button variant="outline" onClick={() => run.refetch()} disabled={run.isFetching}>
-          <RefreshCw className="h-4 w-4" />
-          {run.isFetching ? 'Refreshing…' : 'Refresh'}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+        {r ? (
+          <Button
+            variant="outline"
+            onClick={() => {
+              if (!printElementById(RUN_REPORT_ELEMENT_ID)) {
+                toastError(new Error('Report section is unavailable'), 'Failed to export report')
+              }
+            }}
+          >
+            Export PDF
+          </Button>
+        ) : null}
+        </div>
       </div>
 
       {run.isLoading ? (
@@ -108,8 +112,9 @@ function RunDetailPage() {
           <CardContent className="pt-6 text-sm text-destructive">{String(run.error)}</CardContent>
         </Card>
       ) : r ? (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:items-start">
-          <div className="min-w-0 space-y-6">
+        <div className="space-y-6">
+          <div className="print-hidden grid grid-cols-1 gap-6 lg:grid-cols-2 lg:items-start">
+            <div className="min-w-0 space-y-6">
             <Card>
               <CardHeader>
                 <CardTitle className="text-base">Overview</CardTitle>
@@ -227,26 +232,36 @@ function RunDetailPage() {
                 </CardContent>
               </Card>
             ) : null}
+            </div>
+
+            <div className="min-w-0">
+              <Card className="h-full">
+                <CardHeader>
+                  <CardTitle className="text-base">Results</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-8">
+                  <section className="space-y-2">
+                    <RunDetailSummary
+                      summary={r.summary}
+                      benchmarkShownElsewhere={benchmarkLabel}
+                    />
+                  </section>
+                  <section className="space-y-2">
+                    <h3 className="text-sm font-medium">Artifacts</h3>
+                    <RunDetailArtifacts runId={r.id} artifacts={r.artifacts} />
+                  </section>
+                </CardContent>
+              </Card>
+            </div>
           </div>
 
-          <div className="min-w-0">
-            <Card className="h-full">
-              <CardHeader>
-                <CardTitle className="text-base">Results</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-8">
-                <section className="space-y-2">
-                  <RunDetailSummary
-                    summary={r.summary}
-                    benchmarkShownElsewhere={benchmarkLabel}
-                  />
-                </section>
-                <section className="space-y-2">
-                  <h3 className="text-sm font-medium">Artifacts</h3>
-                  <RunDetailArtifacts runId={r.id} artifacts={r.artifacts} />
-                </section>
-              </CardContent>
-            </Card>
+          <div className="hidden print:block">
+            <RunReportDocument
+              run={r}
+              pipelineName={pipeline.data?.name}
+              benchmarkLabel={benchmarkLabel}
+              duration={duration}
+            />
           </div>
         </div>
       ) : null}

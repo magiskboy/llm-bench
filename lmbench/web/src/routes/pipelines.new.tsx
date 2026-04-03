@@ -43,7 +43,7 @@ function NewPipelinePage() {
         <span className="text-foreground">New</span>
       </div>
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">New pipeline</h1>
+        <h1 className="text-xl font-semibold tracking-tight">New pipeline</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           {cloneId
             ? prefill

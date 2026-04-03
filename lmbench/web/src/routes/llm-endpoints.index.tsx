@@ -44,7 +44,7 @@ function LlmEndpointsListPage() {
     <div className="space-y-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <div className="text-2xl font-semibold tracking-tight">LLM Endpoints</div>
+          <div className="text-xl font-semibold tracking-tight">LLM Endpoints</div>
           <div className="mt-1 text-sm text-muted-foreground">
             Manage upstream model providers used by pipelines.
           </div>

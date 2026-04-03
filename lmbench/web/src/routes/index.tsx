@@ -20,7 +20,7 @@ function HomePage() {
   return (
     <div className="space-y-6">
       <div>
-        <div className="text-2xl font-semibold tracking-tight">Overview</div>
+        <div className="text-xl font-semibold tracking-tight">Overview</div>
         <div className="mt-1 text-sm text-muted-foreground">
           Manage endpoints, pipelines, and benchmark runs.
         </div>
