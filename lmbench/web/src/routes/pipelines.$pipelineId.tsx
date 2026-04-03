@@ -1,7 +1,7 @@
 import * as React from 'react'
-import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
+import { createFileRoute, Link, Outlet, useNavigate, useRouterState } from '@tanstack/react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Copy, Play, RefreshCw, Trash2 } from 'lucide-react'
+import { Copy, GitCompare, Play, RefreshCw, Trash2 } from 'lucide-react'
 
 import type { UUID } from '@/lib/api/types'
 import { lmbenchApi } from '@/lib/api/vtbench'
@@ -12,6 +12,7 @@ import { PipelineForm } from '@/components/app/PipelineForm'
 import { StartRunDialog } from '@/components/app/StartRunDialog'
 import { RunStatusBadge } from '@/components/app/RunStatusBadge'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -28,19 +29,27 @@ export const Route = createFileRoute('/pipelines/$pipelineId')({
   component: PipelineDetailPage,
 })
 
+const MAX_COMPARE_RUNS = 12
+
 function PipelineDetailPage() {
   const { pipelineId } = Route.useParams()
   const navigate = useNavigate()
   const qc = useQueryClient()
+  const pathname = useRouterState({ select: (s) => s.location.pathname })
+  /** Child route `/pipelines/$pipelineId/compare` must render here; otherwise navigation does nothing visible. */
+  const isCompareRoute = pathname === `/pipelines/${pipelineId}/compare`
+  const [selectedRunIds, setSelectedRunIds] = React.useState<Set<UUID>>(() => new Set())
 
   const pipeline = useQuery({
     queryKey: qk.pipeline(pipelineId),
     queryFn: () => lmbenchApi.pipelines.get(pipelineId),
+    enabled: !isCompareRoute,
   })
 
   const runs = useQuery({
     queryKey: qk.runs(100),
     queryFn: () => lmbenchApi.runs.list(100),
+    enabled: !isCompareRoute,
   })
 
   const deleteMutation = useMutation({
@@ -56,6 +65,32 @@ function PipelineDetailPage() {
     const list = runs.data ?? []
     return list.filter((r) => r.pipeline_id === pipelineId)
   }, [runs.data, pipelineId])
+
+  const toggleRunSelected = React.useCallback((id: UUID) => {
+    setSelectedRunIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else if (next.size < MAX_COMPARE_RUNS) next.add(id)
+      return next
+    })
+  }, [])
+
+  React.useEffect(() => {
+    setSelectedRunIds((prev) => {
+      const allowed = new Set(myRuns.map((r) => r.id))
+      let changed = false
+      const next = new Set<UUID>()
+      for (const id of prev) {
+        if (allowed.has(id)) next.add(id)
+        else changed = true
+      }
+      return changed ? next : prev
+    })
+  }, [myRuns])
+
+  if (isCompareRoute) {
+    return <Outlet />
+  }
 
   return (
     <div className="space-y-8">
@@ -89,6 +124,23 @@ function PipelineDetailPage() {
               Start run
             </Button>
           </StartRunDialog>
+          {myRuns.length >= 2 ? (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={selectedRunIds.size < 2}
+              onClick={() =>
+                void navigate({
+                  to: '/pipelines/$pipelineId/compare',
+                  params: { pipelineId },
+                  search: { runs: [...selectedRunIds].join(',') },
+                })
+              }
+            >
+              <GitCompare className="h-4 w-4" />
+              Compare ({selectedRunIds.size})
+            </Button>
+          ) : null}
           {pipeline.data?.locked ? (
             <Button
               type="button"
@@ -163,7 +215,14 @@ function PipelineDetailPage() {
           </section>
 
           <section className="min-w-0 space-y-3">
-            <h2 className="text-sm font-medium text-muted-foreground">Runs</h2>
+            <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+              <h2 className="text-sm font-medium text-muted-foreground">Runs</h2>
+              {myRuns.length >= 2 ? (
+                <p className="text-xs text-muted-foreground">
+                  Select two or more runs (max {MAX_COMPARE_RUNS}), then use Compare to open the side-by-side view.
+                </p>
+              ) : null}
+            </div>
             <div className="overflow-hidden rounded-xl border bg-card">
               <div className="divide-y">
                 {runs.isLoading ? (
@@ -174,9 +233,17 @@ function PipelineDetailPage() {
                   myRuns.map((r) => (
                     <div
                       key={r.id}
-                      className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
+                      className="flex gap-3 p-4 sm:items-start"
                     >
-                      <div className="min-w-0">
+                      <div className="pt-0.5">
+                        <Checkbox
+                          checked={selectedRunIds.has(r.id)}
+                          onCheckedChange={() => toggleRunSelected(r.id)}
+                          disabled={!selectedRunIds.has(r.id) && selectedRunIds.size >= MAX_COMPARE_RUNS}
+                          aria-label={`Select run ${r.id} for comparison`}
+                        />
+                      </div>
+                      <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <Link
                             to="/runs/$runId"

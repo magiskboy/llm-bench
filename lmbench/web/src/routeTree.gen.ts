@@ -21,6 +21,7 @@ import { Route as PipelinesNewRouteImport } from './routes/pipelines.new'
 import { Route as PipelinesPipelineIdRouteImport } from './routes/pipelines.$pipelineId'
 import { Route as LlmEndpointsNewRouteImport } from './routes/llm-endpoints.new'
 import { Route as LlmEndpointsEndpointIdRouteImport } from './routes/llm-endpoints.$endpointId'
+import { Route as PipelinesPipelineIdCompareRouteImport } from './routes/pipelines.$pipelineId.compare'
 
 const RunsRoute = RunsRouteImport.update({
   id: '/runs',
@@ -82,6 +83,12 @@ const LlmEndpointsEndpointIdRoute = LlmEndpointsEndpointIdRouteImport.update({
   path: '/$endpointId',
   getParentRoute: () => LlmEndpointsRoute,
 } as any)
+const PipelinesPipelineIdCompareRoute =
+  PipelinesPipelineIdCompareRouteImport.update({
+    id: '/compare',
+    path: '/compare',
+    getParentRoute: () => PipelinesPipelineIdRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -90,23 +97,25 @@ export interface FileRoutesByFullPath {
   '/runs': typeof RunsRouteWithChildren
   '/llm-endpoints/$endpointId': typeof LlmEndpointsEndpointIdRoute
   '/llm-endpoints/new': typeof LlmEndpointsNewRoute
-  '/pipelines/$pipelineId': typeof PipelinesPipelineIdRoute
+  '/pipelines/$pipelineId': typeof PipelinesPipelineIdRouteWithChildren
   '/pipelines/new': typeof PipelinesNewRoute
   '/runs/$runId': typeof RunsRunIdRoute
   '/llm-endpoints/': typeof LlmEndpointsIndexRoute
   '/pipelines/': typeof PipelinesIndexRoute
   '/runs/': typeof RunsIndexRoute
+  '/pipelines/$pipelineId/compare': typeof PipelinesPipelineIdCompareRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/llm-endpoints/$endpointId': typeof LlmEndpointsEndpointIdRoute
   '/llm-endpoints/new': typeof LlmEndpointsNewRoute
-  '/pipelines/$pipelineId': typeof PipelinesPipelineIdRoute
+  '/pipelines/$pipelineId': typeof PipelinesPipelineIdRouteWithChildren
   '/pipelines/new': typeof PipelinesNewRoute
   '/runs/$runId': typeof RunsRunIdRoute
   '/llm-endpoints': typeof LlmEndpointsIndexRoute
   '/pipelines': typeof PipelinesIndexRoute
   '/runs': typeof RunsIndexRoute
+  '/pipelines/$pipelineId/compare': typeof PipelinesPipelineIdCompareRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -116,12 +125,13 @@ export interface FileRoutesById {
   '/runs': typeof RunsRouteWithChildren
   '/llm-endpoints/$endpointId': typeof LlmEndpointsEndpointIdRoute
   '/llm-endpoints/new': typeof LlmEndpointsNewRoute
-  '/pipelines/$pipelineId': typeof PipelinesPipelineIdRoute
+  '/pipelines/$pipelineId': typeof PipelinesPipelineIdRouteWithChildren
   '/pipelines/new': typeof PipelinesNewRoute
   '/runs/$runId': typeof RunsRunIdRoute
   '/llm-endpoints/': typeof LlmEndpointsIndexRoute
   '/pipelines/': typeof PipelinesIndexRoute
   '/runs/': typeof RunsIndexRoute
+  '/pipelines/$pipelineId/compare': typeof PipelinesPipelineIdCompareRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -138,6 +148,7 @@ export interface FileRouteTypes {
     | '/llm-endpoints/'
     | '/pipelines/'
     | '/runs/'
+    | '/pipelines/$pipelineId/compare'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -149,6 +160,7 @@ export interface FileRouteTypes {
     | '/llm-endpoints'
     | '/pipelines'
     | '/runs'
+    | '/pipelines/$pipelineId/compare'
   id:
     | '__root__'
     | '/'
@@ -163,6 +175,7 @@ export interface FileRouteTypes {
     | '/llm-endpoints/'
     | '/pipelines/'
     | '/runs/'
+    | '/pipelines/$pipelineId/compare'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -258,6 +271,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LlmEndpointsEndpointIdRouteImport
       parentRoute: typeof LlmEndpointsRoute
     }
+    '/pipelines/$pipelineId/compare': {
+      id: '/pipelines/$pipelineId/compare'
+      path: '/compare'
+      fullPath: '/pipelines/$pipelineId/compare'
+      preLoaderRoute: typeof PipelinesPipelineIdCompareRouteImport
+      parentRoute: typeof PipelinesPipelineIdRoute
+    }
   }
 }
 
@@ -277,14 +297,25 @@ const LlmEndpointsRouteWithChildren = LlmEndpointsRoute._addFileChildren(
   LlmEndpointsRouteChildren,
 )
 
+interface PipelinesPipelineIdRouteChildren {
+  PipelinesPipelineIdCompareRoute: typeof PipelinesPipelineIdCompareRoute
+}
+
+const PipelinesPipelineIdRouteChildren: PipelinesPipelineIdRouteChildren = {
+  PipelinesPipelineIdCompareRoute: PipelinesPipelineIdCompareRoute,
+}
+
+const PipelinesPipelineIdRouteWithChildren =
+  PipelinesPipelineIdRoute._addFileChildren(PipelinesPipelineIdRouteChildren)
+
 interface PipelinesRouteChildren {
-  PipelinesPipelineIdRoute: typeof PipelinesPipelineIdRoute
+  PipelinesPipelineIdRoute: typeof PipelinesPipelineIdRouteWithChildren
   PipelinesNewRoute: typeof PipelinesNewRoute
   PipelinesIndexRoute: typeof PipelinesIndexRoute
 }
 
 const PipelinesRouteChildren: PipelinesRouteChildren = {
-  PipelinesPipelineIdRoute: PipelinesPipelineIdRoute,
+  PipelinesPipelineIdRoute: PipelinesPipelineIdRouteWithChildren,
   PipelinesNewRoute: PipelinesNewRoute,
   PipelinesIndexRoute: PipelinesIndexRoute,
 }
