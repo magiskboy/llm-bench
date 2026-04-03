@@ -7,6 +7,7 @@ import { parseRunIdsFromSearch } from '@/lib/runComparison'
 
 import { RunComparison } from '@/components/app/RunComparison'
 
+// @ts-ignore IDE can desync route-path typing before typegen refresh.
 export const Route = createFileRoute('/pipelines/$pipelineId/compare')({
   validateSearch: (search: Record<string, unknown>) => ({
     runs: typeof search.runs === 'string' ? search.runs : '',
@@ -15,8 +16,10 @@ export const Route = createFileRoute('/pipelines/$pipelineId/compare')({
 })
 
 function PipelineComparePage() {
-  const { pipelineId } = Route.useParams()
-  const { runs: runsRaw } = Route.useSearch()
+  const params = Route.useParams() as { pipelineId?: string }
+  const pipelineId = 'pipelineId' in params ? (params.pipelineId ?? '') : ''
+  const search = Route.useSearch() as { runs?: unknown }
+  const runsRaw = search.runs
   const runIds = parseRunIdsFromSearch(runsRaw)
 
   const pipeline = useQuery({

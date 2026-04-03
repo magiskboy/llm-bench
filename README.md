@@ -34,7 +34,7 @@ docker compose up --build
 
 - **App:** [http://localhost:8000](http://localhost:8000)
 - **Health:** [http://localhost:8000/health](http://localhost:8000/health)
-- **PostgreSQL:** `localhost:5432` (user / password / database: `vtnet` — see `docker-compose.yaml`)
+- **PostgreSQL:** `localhost:5432` (user / password / database: `lmbench` — see `docker-compose.yaml`)
 
 The default API process uses the connection string set in Compose (`VTBENCH_DATABASE_URL`).
 

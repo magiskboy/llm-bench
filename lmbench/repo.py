@@ -134,7 +134,7 @@ async def delete_llm_endpoint(session: AsyncSession, endpoint_id: UUID) -> bool:
     ep = await session.get(LLMEndpoint, endpoint_id)
     if not ep:
         return False
-    session.delete(ep)
+    await session.delete(ep)
     await session.commit()
     return True
 
@@ -219,7 +219,7 @@ async def delete_pipeline(session: AsyncSession, pipeline_id: UUID) -> bool:
     p = await session.get(Pipeline, pipeline_id)
     if not p:
         return False
-    session.delete(p)
+    await session.delete(p)
     await session.commit()
     return True
 

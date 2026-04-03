@@ -16,7 +16,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
-import { toastError, toastSuccess } from '@/lib/notify'
+import { toastError } from '@/lib/notify'
 import { printElementById } from '@/lib/print'
 
 function isTerminal(status: string) {

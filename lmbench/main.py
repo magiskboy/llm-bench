@@ -5,7 +5,7 @@ from lmbench.api import router as api_router
 from lmbench.lifespan import lifespan
 
 app = FastAPI(
-    title="VTNET LLM Benchmark",
+    title="LMBench",
     lifespan=lifespan,
 )
 

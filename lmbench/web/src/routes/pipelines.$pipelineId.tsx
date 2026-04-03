@@ -56,10 +56,6 @@ function PipelineDetailPage() {
 
   const deleteMutation = useMutation({
     mutationFn: (id: UUID) => lmbenchApi.pipelines.delete(id),
-    onSuccess: async () => {
-      await qc.invalidateQueries({ queryKey: qk.pipelines() })
-      toastSuccess('Pipeline deleted')
-    },
     onError: (e) => toastError(e, 'Failed to delete pipeline'),
   })
 
@@ -177,14 +173,19 @@ function PipelineDetailPage() {
                   <AlertDialogCancel>Cancel</AlertDialogCancel>
                   <AlertDialogAction
                     variant="destructive"
-                    onClick={() =>
-                      deleteMutation.mutate(pipelineId, {
-                        onSuccess: async () => {
-                          await qc.invalidateQueries({ queryKey: qk.runs(100) })
-                          void navigate({ to: '/pipelines' })
-                        },
-                      })
-                    }
+                    onClick={async () => {
+                      try {
+                        await deleteMutation.mutateAsync(pipelineId)
+                        await qc.cancelQueries({ queryKey: qk.pipeline(pipelineId) })
+                        qc.removeQueries({ queryKey: qk.pipeline(pipelineId) })
+                        await qc.invalidateQueries({ queryKey: qk.pipelines(), exact: true })
+                        await qc.invalidateQueries({ queryKey: qk.runs(100), exact: true })
+                        toastSuccess('Pipeline deleted')
+                        void navigate({ to: '/pipelines' })
+                      } catch (e) {
+                        toastError(e, 'Failed to delete pipeline')
+                      }
+                    }}
                   >
                     Delete
                   </AlertDialogAction>
