@@ -5,12 +5,18 @@ import { RefreshCw } from 'lucide-react'
 import { vtbenchApi } from '@/lib/api/vtbench'
 import { qk } from '@/lib/queryKeys'
 
-import { Badge } from '@/components/ui/badge'
+import { RunStatusBadge } from '@/components/app/RunStatusBadge'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
 
 function isTerminal(status: string) {
-  return status === 'failed' || status === 'finished' || status === 'success' || status === 'cancelled'
+  return (
+    status === 'failed' ||
+    status === 'finished' ||
+    status === 'success' ||
+    status === 'succeeded' ||
+    status === 'cancelled'
+  )
 }
 
 export const Route = createFileRoute('/runs/$runId')({
@@ -60,7 +66,7 @@ function RunDetailPage() {
           ) : r ? (
             <div className="space-y-4">
               <div className="flex flex-wrap items-center gap-2">
-                <Badge variant={r.status === 'failed' ? 'destructive' : 'secondary'}>{r.status}</Badge>
+                <RunStatusBadge status={r.status} />
                 <span className="text-xs text-muted-foreground">Pipeline:</span>
                 <Link
                   to="/pipelines/$pipelineId"

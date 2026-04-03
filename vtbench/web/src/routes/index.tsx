@@ -26,7 +26,7 @@ function HomePage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <div className="rounded-xl border bg-card p-4">
           <div className="text-sm text-muted-foreground">LLM Endpoints</div>
           <div className="mt-2 text-3xl font-semibold">{endpoints.data?.length ?? '—'}</div>

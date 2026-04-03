@@ -17,40 +17,47 @@ export function AppShell() {
   const pathname = useRouterState({ select: (s) => s.location.pathname })
 
   return (
-    <div className="min-h-dvh bg-background">
-      <div className="mx-auto grid w-full max-w-6xl grid-cols-1 gap-6 px-4 py-6 md:grid-cols-[240px_1fr]">
-        <aside className="rounded-xl border bg-card p-3">
-          <div className="px-2 py-2">
-            <div className="text-sm font-medium leading-none">VTBench</div>
-            <div className="mt-1 text-xs text-muted-foreground">LLM benchmarking console</div>
+    <div className="min-h-dvh w-full bg-muted/20">
+      <div className="flex min-h-dvh w-full flex-col md:flex-row">
+        <aside
+          className={cn(
+            'shrink-0 border-b md:w-56 md:border-b-0 md:border-r',
+            'bg-muted/40 md:bg-muted/30',
+          )}
+        >
+          <div className="flex h-full flex-col p-4 md:w-56">
+            <div className="px-1 py-1">
+              <div className="text-sm font-semibold leading-none tracking-tight">VTBench</div>
+              <div className="mt-1 text-xs text-muted-foreground">Benchmark console</div>
+            </div>
+            <Separator className="my-3" />
+            <nav className="flex flex-row flex-wrap gap-1 md:flex-col md:flex-nowrap">
+              {navItems.map((item) => {
+                const Icon = item.icon
+                const isActive = pathname === item.to || (item.to !== '/' && pathname.startsWith(item.to))
+                return (
+                  <Button
+                    key={item.to}
+                    asChild
+                    variant={isActive ? 'secondary' : 'ghost'}
+                    size="sm"
+                    className={cn('justify-start gap-2 md:w-full', isActive && 'font-medium')}
+                  >
+                    <Link to={item.to}>
+                      <Icon className="h-4 w-4 shrink-0" />
+                      {item.label}
+                    </Link>
+                  </Button>
+                )
+              })}
+            </nav>
           </div>
-          <Separator className="my-3" />
-          <nav className="grid gap-1">
-            {navItems.map((item) => {
-              const Icon = item.icon
-              const isActive = pathname === item.to || (item.to !== '/' && pathname.startsWith(item.to))
-              return (
-                <Button
-                  key={item.to}
-                  asChild
-                  variant={isActive ? 'secondary' : 'ghost'}
-                  className={cn('justify-start gap-2', isActive && 'font-medium')}
-                >
-                  <Link to={item.to}>
-                    <Icon className="h-4 w-4" />
-                    {item.label}
-                  </Link>
-                </Button>
-              )
-            })}
-          </nav>
         </aside>
 
-        <main className="min-w-0">
+        <main className="min-w-0 flex-1 px-4 py-6 md:px-8 lg:px-10">
           <Outlet />
         </main>
       </div>
     </div>
   )
 }
-

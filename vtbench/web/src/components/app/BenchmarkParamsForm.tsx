@@ -12,16 +12,6 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Field } from '@/components/app/Field'
 
-function formatJsonField(v: unknown): string {
-  if (v === undefined || v === null) return ''
-  if (typeof v === 'string') return v
-  try {
-    return JSON.stringify(v, null, 2)
-  } catch {
-    return String(v)
-  }
-}
-
 function patchParams(
   params: Record<string, unknown>,
   key: string,
@@ -38,36 +28,22 @@ function patchParams(
 
 function JsonParamField({
   field,
-  raw,
-  set,
+  draft,
+  setDraft,
 }: {
   field: ParamFieldOut
-  raw: unknown
-  set: (v: unknown) => void
+  draft: string
+  setDraft: (t: string) => void
 }) {
-  const [err, setErr] = React.useState<string | null>(null)
   const label = `${field.label}${field.required ? ' *' : ''}`
   return (
-    <Field label={label} description={field.hint || undefined} error={err}>
+    <Field label={label} description={field.hint || undefined}>
       <Textarea
         className="font-mono text-xs"
         rows={4}
-        value={formatJsonField(raw)}
+        value={draft}
         placeholder={field.placeholder ?? '{}'}
-        onChange={(e) => {
-          const t = e.target.value
-          if (t.trim() === '') {
-            setErr(null)
-            set(undefined)
-            return
-          }
-          try {
-            set(JSON.parse(t))
-            setErr(null)
-          } catch {
-            setErr('Invalid JSON')
-          }
-        }}
+        onChange={(e) => setDraft(e.target.value)}
       />
     </Field>
   )
@@ -134,10 +110,14 @@ export function BenchmarkParamsForm({
   fields,
   params,
   onChange,
+  jsonDrafts,
+  setJsonDrafts,
 }: {
   fields: ParamFieldOut[]
   params: Record<string, unknown>
   onChange: (next: Record<string, unknown>) => void
+  jsonDrafts: Record<string, string>
+  setJsonDrafts: React.Dispatch<React.SetStateAction<Record<string, string>>>
 }) {
   if (!fields.length) {
     return (
@@ -223,7 +203,14 @@ export function BenchmarkParamsForm({
               </Field>
             )
           case 'json':
-            return <JsonParamField key={f.key} field={f} raw={raw} set={set} />
+            return (
+              <JsonParamField
+                key={f.key}
+                field={f}
+                draft={jsonDrafts[f.key] ?? ''}
+                setDraft={(t) => setJsonDrafts((prev) => ({ ...prev, [f.key]: t }))}
+              />
+            )
           case 'file':
             return (
               <Field key={f.key} label={label} description={f.hint || undefined}>

@@ -26,8 +26,10 @@ class ParamFieldSpec:
 
 
 HUMANEVAL_INPUTS = (
-    "Two JSONL files on the server: `input_file` (task_id + prompt + fields needed to call the model) "
-    "and `groundtruth_file` (task_id + test harness + entry_point). Rows are merged by `task_id`. "
+    "One HumanEval JSONL on the server: `problem_file` — each line must include task_id, prompt, "
+    "entry_point, and test (canonical_solution optional), as in the standard HumanEval release. "
+    "The worker splits this into model input vs test harness internally. "
+    "Alternatively, older pipelines may still use separate `input_file` + `groundtruth_file`. "
     "The pipeline must have an LLM endpoint: the worker calls the model to generate completions, "
     "then runs the HumanEval evaluator."
 )
@@ -51,21 +53,12 @@ SWEBENCH_OUTPUTS = (
 def humaneval_param_fields() -> tuple[ParamFieldSpec, ...]:
     return (
         ParamFieldSpec(
-            key="input_file",
-            label="Input (JSONL)",
+            key="problem_file",
+            label="HumanEval dataset (JSONL)",
             kind="file",
             required=True,
-            hint="One row per task: must include task_id, prompt, and any columns needed so that merging with groundtruth yields full HumanEval problems.",
-            placeholder="/data/uploads/…/input.jsonl",
-            accept=".jsonl,.json",
-        ),
-        ParamFieldSpec(
-            key="groundtruth_file",
-            label="Ground truth (JSONL)",
-            kind="file",
-            required=True,
-            hint="One row per task_id: must include test code and entry_point (and may include canonical_solution). Merged with input_file by task_id for evaluation.",
-            placeholder="/data/uploads/…/groundtruth.jsonl",
+            hint="Standard HumanEval JSONL: one object per line with task_id, prompt, entry_point, test (and optional canonical_solution). Upload maps to a server path.",
+            placeholder="/data/uploads/…/HumanEval.jsonl",
             accept=".jsonl,.json",
         ),
         ParamFieldSpec(

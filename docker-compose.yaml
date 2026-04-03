@@ -7,9 +7,10 @@ services:
       VTBENCH_DATABASE_URL: postgresql://vtnet:vtnet@db:5432/vtnet
       VTBENCH_REDIS_URL: redis://redis:6379/0
       VTBENCH_UPLOAD_DIR: /data/vtbench/uploads
+      VTBENCH_RUNS_DIR: /data/vtbench/runs
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
-      - vtbench_uploads:/data/vtbench/uploads
+      - ./volumes/app/data:/data
     ports:
       - 8000:8000
     networks:
@@ -26,9 +27,10 @@ services:
       VTBENCH_DATABASE_URL: postgresql://vtnet:vtnet@db:5432/vtnet
       VTBENCH_REDIS_URL: redis://redis:6379/0
       VTBENCH_UPLOAD_DIR: /data/vtbench/uploads
+      VTBENCH_RUNS_DIR: /data/vtbench/runs
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
-      - vtbench_uploads:/data/vtbench/uploads
+      - ./volumes/app/data:/data
     networks:
       - vtnet
     depends_on:
@@ -39,7 +41,7 @@ services:
   db:
     image: postgres:17-alpine
     volumes:
-      - db_data:/var/lib/postgresql/data
+      - ./volumes/db/data:/var/lib/postgresql/data
     environment:
       POSTGRES_USER: vtnet
       POSTGRES_PASSWORD: vtnet
@@ -48,6 +50,17 @@ services:
       - 5432:5432
     networks:
       - vtnet
+
+  rq-dashboard:
+    image: eoranged/rq-dashboard:latest
+    ports:
+    - 9181:9181
+    networks:
+      - vtnet
+    depends_on:
+      - worker
+    environment:
+      - RQ_DASHBOARD_REDIS_URL=redis://redis:6379/0
 
   redis:
     image: redis:7-alpine
@@ -58,7 +71,3 @@ services:
 
 networks:
   vtnet:
-
-volumes:
-  db_data:
-  vtbench_uploads:

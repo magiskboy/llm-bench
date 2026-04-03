@@ -14,7 +14,10 @@ import { Route as PipelinesRouteImport } from './routes/pipelines'
 import { Route as LlmEndpointsRouteImport } from './routes/llm-endpoints'
 import { Route as HealthRouteImport } from './routes/health'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as RunsIndexRouteImport } from './routes/runs.index'
+import { Route as PipelinesIndexRouteImport } from './routes/pipelines.index'
 import { Route as RunsRunIdRouteImport } from './routes/runs.$runId'
+import { Route as PipelinesNewRouteImport } from './routes/pipelines.new'
 import { Route as PipelinesPipelineIdRouteImport } from './routes/pipelines.$pipelineId'
 
 const RunsRoute = RunsRouteImport.update({
@@ -42,10 +45,25 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RunsIndexRoute = RunsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => RunsRoute,
+} as any)
+const PipelinesIndexRoute = PipelinesIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => PipelinesRoute,
+} as any)
 const RunsRunIdRoute = RunsRunIdRouteImport.update({
   id: '/$runId',
   path: '/$runId',
   getParentRoute: () => RunsRoute,
+} as any)
+const PipelinesNewRoute = PipelinesNewRouteImport.update({
+  id: '/new',
+  path: '/new',
+  getParentRoute: () => PipelinesRoute,
 } as any)
 const PipelinesPipelineIdRoute = PipelinesPipelineIdRouteImport.update({
   id: '/$pipelineId',
@@ -60,16 +78,20 @@ export interface FileRoutesByFullPath {
   '/pipelines': typeof PipelinesRouteWithChildren
   '/runs': typeof RunsRouteWithChildren
   '/pipelines/$pipelineId': typeof PipelinesPipelineIdRoute
+  '/pipelines/new': typeof PipelinesNewRoute
   '/runs/$runId': typeof RunsRunIdRoute
+  '/pipelines/': typeof PipelinesIndexRoute
+  '/runs/': typeof RunsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/health': typeof HealthRoute
   '/llm-endpoints': typeof LlmEndpointsRoute
-  '/pipelines': typeof PipelinesRouteWithChildren
-  '/runs': typeof RunsRouteWithChildren
   '/pipelines/$pipelineId': typeof PipelinesPipelineIdRoute
+  '/pipelines/new': typeof PipelinesNewRoute
   '/runs/$runId': typeof RunsRunIdRoute
+  '/pipelines': typeof PipelinesIndexRoute
+  '/runs': typeof RunsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -79,7 +101,10 @@ export interface FileRoutesById {
   '/pipelines': typeof PipelinesRouteWithChildren
   '/runs': typeof RunsRouteWithChildren
   '/pipelines/$pipelineId': typeof PipelinesPipelineIdRoute
+  '/pipelines/new': typeof PipelinesNewRoute
   '/runs/$runId': typeof RunsRunIdRoute
+  '/pipelines/': typeof PipelinesIndexRoute
+  '/runs/': typeof RunsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -90,16 +115,20 @@ export interface FileRouteTypes {
     | '/pipelines'
     | '/runs'
     | '/pipelines/$pipelineId'
+    | '/pipelines/new'
     | '/runs/$runId'
+    | '/pipelines/'
+    | '/runs/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/health'
     | '/llm-endpoints'
+    | '/pipelines/$pipelineId'
+    | '/pipelines/new'
+    | '/runs/$runId'
     | '/pipelines'
     | '/runs'
-    | '/pipelines/$pipelineId'
-    | '/runs/$runId'
   id:
     | '__root__'
     | '/'
@@ -108,7 +137,10 @@ export interface FileRouteTypes {
     | '/pipelines'
     | '/runs'
     | '/pipelines/$pipelineId'
+    | '/pipelines/new'
     | '/runs/$runId'
+    | '/pipelines/'
+    | '/runs/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -156,12 +188,33 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/runs/': {
+      id: '/runs/'
+      path: '/'
+      fullPath: '/runs/'
+      preLoaderRoute: typeof RunsIndexRouteImport
+      parentRoute: typeof RunsRoute
+    }
+    '/pipelines/': {
+      id: '/pipelines/'
+      path: '/'
+      fullPath: '/pipelines/'
+      preLoaderRoute: typeof PipelinesIndexRouteImport
+      parentRoute: typeof PipelinesRoute
+    }
     '/runs/$runId': {
       id: '/runs/$runId'
       path: '/$runId'
       fullPath: '/runs/$runId'
       preLoaderRoute: typeof RunsRunIdRouteImport
       parentRoute: typeof RunsRoute
+    }
+    '/pipelines/new': {
+      id: '/pipelines/new'
+      path: '/new'
+      fullPath: '/pipelines/new'
+      preLoaderRoute: typeof PipelinesNewRouteImport
+      parentRoute: typeof PipelinesRoute
     }
     '/pipelines/$pipelineId': {
       id: '/pipelines/$pipelineId'
@@ -175,10 +228,14 @@ declare module '@tanstack/react-router' {
 
 interface PipelinesRouteChildren {
   PipelinesPipelineIdRoute: typeof PipelinesPipelineIdRoute
+  PipelinesNewRoute: typeof PipelinesNewRoute
+  PipelinesIndexRoute: typeof PipelinesIndexRoute
 }
 
 const PipelinesRouteChildren: PipelinesRouteChildren = {
   PipelinesPipelineIdRoute: PipelinesPipelineIdRoute,
+  PipelinesNewRoute: PipelinesNewRoute,
+  PipelinesIndexRoute: PipelinesIndexRoute,
 }
 
 const PipelinesRouteWithChildren = PipelinesRoute._addFileChildren(
@@ -187,10 +244,12 @@ const PipelinesRouteWithChildren = PipelinesRoute._addFileChildren(
 
 interface RunsRouteChildren {
   RunsRunIdRoute: typeof RunsRunIdRoute
+  RunsIndexRoute: typeof RunsIndexRoute
 }
 
 const RunsRouteChildren: RunsRouteChildren = {
   RunsRunIdRoute: RunsRunIdRoute,
+  RunsIndexRoute: RunsIndexRoute,
 }
 
 const RunsRouteWithChildren = RunsRoute._addFileChildren(RunsRouteChildren)

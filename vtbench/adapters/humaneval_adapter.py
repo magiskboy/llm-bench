@@ -16,18 +16,30 @@ from vtbench.adapters.openai_chat import chat_completion_text
 from vtbench.benchmarks.human_eval.data import write_jsonl
 from vtbench.benchmarks.human_eval.evaluation import evaluate_functional_correctness
 
+# Match demo_he.py chat path: steer the model to emit executable body only.
+_DEFAULT_COMPLETION_USER_SUFFIX = (
+    "\n\nReturn ONLY the Python code to complete the function body. No explanation."
+)
+
+
 def _extract_completion_code(raw: str) -> str:
-    """Strip markdown fences; keep body the evaluator will append to HumanEval `prompt`."""
+    """
+    Strip markdown fences; keep body the evaluator will append to HumanEval `prompt`.
+
+    re.split("```", s) yields [text_before_first_fence, inside_fence_1, between, inside_fence_2, ...].
+    The prose *before* the opening ``` must NOT be treated as code (that was causing all failures).
+    """
     text = raw.strip()
     if "```" not in text:
         return text
     parts = re.split(r"```", text)
-    for block in parts:
-        b = block.strip()
+    # Odd indices are fenced bodies; even indices are outside (often natural language).
+    for i in range(1, len(parts), 2):
+        b = parts[i].strip()
         if not b:
             continue
         lines = b.split("\n")
-        if lines and lines[0].strip().lower() in {"python", "py"}:
+        if lines and lines[0].strip().lower() in {"python", "py", "python3"}:
             b = "\n".join(lines[1:])
         return b.strip()
     return text
@@ -53,8 +65,10 @@ def _write_jsonl(path: Path, rows: list[dict]) -> None:
 
 def _maybe_migrate_legacy_problem_file(ctx: AdapterContext) -> None:
     """
-    Older pipelines stored a single HumanEval JSONL as `problem_file` (+ optional `sample_file`).
+    Primary path: a single HumanEval JSONL in `problem_file` (standard task_id/prompt/entry_point/test rows).
     Split into input_file + groundtruth_file under the run workspace so the LLM generation path works.
+
+    If `input_file` and `groundtruth_file` are already set (e.g. older two-file pipelines), skip.
     """
     if ctx.params.get("input_file") and ctx.params.get("groundtruth_file"):
         return
@@ -70,10 +84,10 @@ def _maybe_migrate_legacy_problem_file(ctx: AdapterContext) -> None:
     for r in rows:
         tid = r.get("task_id")
         if not tid:
-            raise ValueError("Legacy problem_file: each line must include task_id")
+            raise ValueError("problem_file: each line must include task_id")
         for key in ("prompt", "test", "entry_point"):
             if key not in r:
-                raise ValueError(f"Legacy problem_file: row {tid!r} missing {key!r}")
+                raise ValueError(f"problem_file: row {tid!r} missing {key!r}")
         input_rows.append(
             {"task_id": tid, "prompt": r["prompt"], "entry_point": r["entry_point"]}
         )
@@ -125,15 +139,21 @@ class HumanEvalAdapter(LLMBenchmarkAdapter):
 
         inp = ctx.params.get("input_file")
         gt = ctx.params.get("groundtruth_file")
+        pf = ctx.params.get("problem_file")
+        if isinstance(pf, str) and pf.strip() and not inp:
+            pfp = Path(pf.strip())
+            if not pfp.exists():
+                raise ValueError(f"problem_file not found: {pfp}")
+
         if not inp:
             raise ValueError(
-                "humaneval requires 'input_file' and 'groundtruth_file' in params (or legacy 'problem_file' "
-                "as a single HumanEval JSONL). Re-save the pipeline in the UI if you upgraded from an old version."
+                "humaneval requires 'problem_file' (single standard HumanEval JSONL) or both "
+                "'input_file' and 'groundtruth_file' in params."
             )
         if not gt:
             raise ValueError(
-                "humaneval requires 'groundtruth_file' in params (JSONL: task_id, test, …). "
-                "Or provide legacy 'problem_file' with full HumanEval rows."
+                "humaneval requires 'groundtruth_file' when using split inputs, or 'problem_file' "
+                "for a single HumanEval JSONL."
             )
         p_in = Path(inp)
         p_gt = Path(gt)
@@ -168,11 +188,18 @@ class HumanEvalAdapter(LLMBenchmarkAdapter):
         sample_rows: list[dict] = []
 
         task_ids = sorted(merged_map.keys())
+        suffix = ctx.params.get("completion_user_suffix")
+        if not isinstance(suffix, str):
+            suffix = _DEFAULT_COMPLETION_USER_SUFFIX
+        elif not suffix.strip():
+            suffix = _DEFAULT_COMPLETION_USER_SUFFIX
+
         for task_id in task_ids:
             problem = merged_map[task_id]
             prompt = str(problem["prompt"])
+            user_message = prompt + suffix
             for _ in range(samples_per_task):
-                raw = chat_completion_text(ep, user_message=prompt, params=ctx.params)
+                raw = chat_completion_text(ep, user_message=user_message, params=ctx.params)
                 completion = _extract_completion_code(raw)
                 sample_rows.append({"task_id": task_id, "completion": completion})
 
