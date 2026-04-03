@@ -48,6 +48,7 @@ function PipelinesListPage() {
     return (
       p.name.toLowerCase().includes(s) ||
       p.benchmark_type.toLowerCase().includes(s) ||
+      String(p.model ?? '').toLowerCase().includes(s) ||
       String(p.llm_endpoint_id ?? '').toLowerCase().includes(s)
     )
   })
@@ -84,19 +85,20 @@ function PipelinesListPage() {
               <TableHead>Name</TableHead>
               <TableHead>ID</TableHead>
               <TableHead>Benchmark</TableHead>
+              <TableHead>Model</TableHead>
               <TableHead>Endpoint</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {pipelines.isLoading ? (
               <TableRow>
-                <TableCell colSpan={4} className="py-6 text-muted-foreground">
+                <TableCell colSpan={5} className="py-6 text-muted-foreground">
                   Loading…
                 </TableCell>
               </TableRow>
             ) : pipelines.isError ? (
               <TableRow>
-                <TableCell colSpan={4} className="py-6 text-destructive">
+                <TableCell colSpan={5} className="py-6 text-destructive">
                   {String(pipelines.error)}
                 </TableCell>
               </TableRow>
@@ -120,6 +122,9 @@ function PipelinesListPage() {
                   <TableCell>
                     <Badge variant="secondary">{p.benchmark_type}</Badge>
                   </TableCell>
+                  <TableCell className="max-w-[min(24vw,12rem)] truncate font-mono text-xs text-muted-foreground">
+                    {p.model ?? '—'}
+                  </TableCell>
                   <TableCell className="max-w-[min(40vw,28rem)] truncate text-muted-foreground">
                     {p.llm_endpoint_id ? (
                       <Link
@@ -137,7 +142,7 @@ function PipelinesListPage() {
               ))
             ) : (
               <TableRow>
-                <TableCell colSpan={4} className="py-10 text-center text-muted-foreground">
+                <TableCell colSpan={5} className="py-10 text-center text-muted-foreground">
                   No pipelines yet.
                 </TableCell>
               </TableRow>

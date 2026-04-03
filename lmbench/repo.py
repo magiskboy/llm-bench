@@ -20,7 +20,6 @@ def _endpoint_to_dict(ep: LLMEndpoint) -> dict[str, Any]:
         "id": ep.id,
         "name": ep.name,
         "base_url": ep.base_url,
-        "model": ep.model,
         "api_key": ep.api_key,
         "timeout_seconds": ep.timeout_seconds,
         "extra_headers": ep.extra_headers or {},
@@ -34,6 +33,7 @@ def _pipeline_to_dict(p: Pipeline, *, locked: bool) -> dict[str, Any]:
         "id": p.id,
         "name": p.name,
         "benchmark_type": p.benchmark_type,
+        "model": p.model,
         "params": p.params or {},
         "llm_endpoint_id": p.llm_endpoint_id,
         "created_at": p.created_at,
@@ -63,6 +63,7 @@ def _run_join_to_dict(run: PipelineRun, pipe: Pipeline) -> dict[str, Any]:
     d["pipeline_benchmark_type"] = pipe.benchmark_type
     d["pipeline_params"] = pipe.params or {}
     d["pipeline_llm_endpoint_id"] = pipe.llm_endpoint_id
+    d["pipeline_model"] = pipe.model
     return d
 
 
@@ -75,7 +76,6 @@ async def create_llm_endpoint(
     id: UUID,
     name: str,
     base_url: str,
-    model: str,
     api_key: str | None,
     timeout_seconds: int,
     extra_headers: dict[str, str],
@@ -85,7 +85,6 @@ async def create_llm_endpoint(
         id=id,
         name=name,
         base_url=base_url,
-        model=model,
         api_key=api_key,
         timeout_seconds=timeout_seconds,
         extra_headers=extra_headers,
@@ -120,7 +119,7 @@ async def update_llm_endpoint(
     if not patch:
         return _endpoint_to_dict(ep)
 
-    allowed = {"name", "base_url", "model", "api_key", "timeout_seconds", "extra_headers"}
+    allowed = {"name", "base_url", "api_key", "timeout_seconds", "extra_headers"}
     for k, v in patch.items():
         if k in allowed:
             setattr(ep, k, v)
@@ -155,6 +154,7 @@ async def create_pipeline(
     id: UUID,
     name: str,
     benchmark_type: str,
+    model: str | None,
     params: dict[str, Any],
     llm_endpoint_id: UUID | None,
 ) -> dict[str, Any]:
@@ -163,6 +163,7 @@ async def create_pipeline(
         id=id,
         name=name,
         benchmark_type=benchmark_type,
+        model=model,
         params=params,
         llm_endpoint_id=llm_endpoint_id,
         created_at=now,
@@ -204,7 +205,7 @@ async def update_pipeline(session: AsyncSession, pipeline_id: UUID, patch: dict[
         n = await count_pipeline_runs(session, pipeline_id)
         return _pipeline_to_dict(p, locked=n > 0)
 
-    allowed = {"name", "benchmark_type", "params", "llm_endpoint_id"}
+    allowed = {"name", "benchmark_type", "model", "params", "llm_endpoint_id"}
     for k, v in patch.items():
         if k in allowed:
             setattr(p, k, v)

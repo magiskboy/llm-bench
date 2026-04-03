@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from sqlalchemy import event
+from sqlalchemy import event, inspect, text
+from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from lmbench.orm_models import LLMEndpoint, Pipeline, PipelineRun  # noqa: F401 — register tables
@@ -45,6 +46,50 @@ def register_sqlite_pragma(engine: AsyncEngine) -> None:
             cursor.close()
 
 
+def _migrate_sync(sync_conn: Connection) -> None:
+    """
+    Lightweight migrations for deployments without Alembic.
+
+    - Adds `pipelines.model` when missing (model moved from llm_endpoints to pipelines).
+    - Copies legacy `llm_endpoints.model` into `pipelines.model` then drops the old column.
+    """
+    insp = inspect(sync_conn)
+    dialect = sync_conn.dialect.name
+
+    if insp.has_table("pipelines"):
+        pipe_cols = {c["name"] for c in insp.get_columns("pipelines")}
+        if "model" not in pipe_cols:
+            sync_conn.execute(text("ALTER TABLE pipelines ADD COLUMN model VARCHAR(200)"))
+
+    if insp.has_table("pipelines") and insp.has_table("llm_endpoints"):
+        ep_cols = {c["name"] for c in insp.get_columns("llm_endpoints")}
+        if "model" in ep_cols:
+            sync_conn.execute(
+                text(
+                    """
+                    UPDATE pipelines
+                    SET model = (
+                        SELECT e.model FROM llm_endpoints AS e WHERE e.id = pipelines.llm_endpoint_id
+                    )
+                    WHERE llm_endpoint_id IS NOT NULL
+                      AND (model IS NULL OR model = '')
+                    """
+                )
+            )
+
+    if insp.has_table("llm_endpoints"):
+        ep_cols = {c["name"] for c in insp.get_columns("llm_endpoints")}
+        if "model" in ep_cols:
+            try:
+                if dialect == "postgresql":
+                    sync_conn.execute(text("ALTER TABLE llm_endpoints DROP COLUMN IF EXISTS model"))
+                else:
+                    sync_conn.execute(text("ALTER TABLE llm_endpoints DROP COLUMN model"))
+            except Exception:
+                pass
+
+
 async def init_schema(engine: AsyncEngine) -> None:
     async with engine.begin() as conn:
         await conn.run_sync(SQLModel.metadata.create_all)
+        await conn.run_sync(_migrate_sync)

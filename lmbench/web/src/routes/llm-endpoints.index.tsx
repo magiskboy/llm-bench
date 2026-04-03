@@ -35,8 +35,7 @@ function LlmEndpointsListPage() {
     return (
       e.name.toLowerCase().includes(s) ||
       e.id.toLowerCase().includes(s) ||
-      e.base_url.toLowerCase().includes(s) ||
-      e.model.toLowerCase().includes(s)
+      e.base_url.toLowerCase().includes(s)
     )
   })
 
@@ -71,20 +70,19 @@ function LlmEndpointsListPage() {
             <TableRow>
               <TableHead>ID</TableHead>
               <TableHead>Name</TableHead>
-              <TableHead>Model</TableHead>
               <TableHead>Base URL</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {endpoints.isLoading ? (
               <TableRow>
-                <TableCell colSpan={4} className="py-6 text-muted-foreground">
+                <TableCell colSpan={3} className="py-6 text-muted-foreground">
                   Loading…
                 </TableCell>
               </TableRow>
             ) : endpoints.isError ? (
               <TableRow>
-                <TableCell colSpan={4} className="py-6 text-destructive">
+                <TableCell colSpan={3} className="py-6 text-destructive">
                   {String(endpoints.error)}
                 </TableCell>
               </TableRow>
@@ -109,7 +107,6 @@ function LlmEndpointsListPage() {
                       {e.name}
                     </Link>
                   </TableCell>
-                  <TableCell className="text-muted-foreground">{e.model}</TableCell>
                   <TableCell className="max-w-[min(40vw,28rem)] truncate text-muted-foreground">
                     {e.base_url}
                   </TableCell>
@@ -117,7 +114,7 @@ function LlmEndpointsListPage() {
               ))
             ) : (
               <TableRow>
-                <TableCell colSpan={4} className="py-10 text-center text-muted-foreground">
+                <TableCell colSpan={3} className="py-10 text-center text-muted-foreground">
                   No endpoints yet.
                 </TableCell>
               </TableRow>

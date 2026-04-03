@@ -61,7 +61,7 @@ function isTerminal(status: string): boolean {
 }
 
 function isSuccess(status: string): boolean {
-  return status === 'success'
+  return status === 'succeeded'
 }
 
 export function RunComparison({

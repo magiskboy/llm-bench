@@ -16,7 +16,6 @@ class LLMEndpoint(SQLModel, table=True):
     id: UUID = Field(default_factory=uuid4, primary_key=True)
     name: str = Field(max_length=200)
     base_url: str
-    model: str = Field(max_length=200)
     api_key: str | None = Field(default=None, max_length=5000)
     timeout_seconds: int = Field(ge=1, le=3600)
     extra_headers: dict[str, str] = Field(default_factory=dict, sa_column=Column(JSON, nullable=False))
@@ -30,6 +29,8 @@ class Pipeline(SQLModel, table=True):
     id: UUID = Field(default_factory=uuid4, primary_key=True)
     name: str = Field(max_length=200)
     benchmark_type: str = Field(max_length=100)
+    """Inference model id (OpenAI-compatible `model` parameter). Set per pipeline, not on the endpoint."""
+    model: str | None = Field(default=None, max_length=200)
     params: dict[str, Any] = Field(default_factory=dict, sa_column=Column(JSON, nullable=False))
     llm_endpoint_id: UUID | None = Field(
         default=None,

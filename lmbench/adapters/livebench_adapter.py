@@ -63,10 +63,10 @@ class LiveBenchAdapter(LLMBenchmarkAdapter):
     def _model_identity(self, ctx: AdapterContext) -> tuple[str, str]:
         if ctx.llm_endpoint is None:
             raise ValueError("livebench requires a pipeline LLM endpoint")
-        model_name = str(ctx.params.get("model_name") or ctx.llm_endpoint.model).strip()
+        model_name = str(ctx.llm_endpoint.model).strip()
         if not model_name:
-            raise ValueError("livebench model_name cannot be empty")
-        display_name = str(ctx.params.get("model_display_name") or model_name).strip().lower()
+            raise ValueError("livebench requires a non-empty pipeline model")
+        display_name = model_name.lower()
         return model_name, display_name
 
     def _resolve_model_config(self, model_name: str) -> ModelConfig:

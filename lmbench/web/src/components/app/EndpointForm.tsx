@@ -26,7 +26,6 @@ export function EndpointForm({
   const [form, setForm] = React.useState<LLMEndpointCreate>(() => ({
     name: initial?.name ?? '',
     base_url: initial?.base_url ?? '',
-    model: initial?.model ?? '',
     api_key: initial?.api_key ?? '',
     timeout_seconds: initial?.timeout_seconds ?? 120,
     extra_headers: initial?.extra_headers ?? {},
@@ -36,7 +35,6 @@ export function EndpointForm({
     setForm({
       name: initial?.name ?? '',
       base_url: initial?.base_url ?? '',
-      model: initial?.model ?? '',
       api_key: initial?.api_key ?? '',
       timeout_seconds: initial?.timeout_seconds ?? 120,
       extra_headers: initial?.extra_headers ?? {},
@@ -48,7 +46,6 @@ export function EndpointForm({
       const payload: LLMEndpointCreate = {
         name: form.name.trim(),
         base_url: form.base_url.trim(),
-        model: form.model.trim(),
         api_key: form.api_key?.trim() ? form.api_key.trim() : null,
         timeout_seconds: Number(form.timeout_seconds ?? 120),
         extra_headers: form.extra_headers ?? {},
@@ -65,18 +62,15 @@ export function EndpointForm({
     onError: (e) => toastError(e, 'Failed to save endpoint'),
   })
 
-  const canSubmit = Boolean(form.name.trim() && form.base_url.trim() && form.model.trim())
+  const canSubmit = Boolean(form.name.trim() && form.base_url.trim())
 
   return (
     <div className="space-y-4">
       <Field label="Name">
         <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
       </Field>
-      <Field label="Base URL" description="Example: https://api.openai.com/v1">
+      <Field label="Base URL" description="OpenAI-compatible API root, usually ending in /v1 (e.g. https://api.openai.com/v1).">
         <Input value={form.base_url} onChange={(e) => setForm({ ...form, base_url: e.target.value })} />
-      </Field>
-      <Field label="Model" description="Example: gpt-4.1-mini or your provider model name">
-        <Input value={form.model} onChange={(e) => setForm({ ...form, model: e.target.value })} />
       </Field>
       <Field label="API key" description="Optional. Stored by backend.">
         <Input

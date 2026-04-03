@@ -55,14 +55,17 @@ async def _run_pipeline(run_id: str) -> dict[str, Any]:
             benchmark_type = str(row["pipeline_benchmark_type"])
             params = dict(row["pipeline_params"] or {})
             pipeline_llm_endpoint_id = row.get("pipeline_llm_endpoint_id")
+            pipeline_model = row.get("pipeline_model")
 
             llm_endpoint: LLMEndpoint | None = None
             if pipeline_llm_endpoint_id:
                 ep = await get_llm_endpoint(session, pipeline_llm_endpoint_id)
                 if ep:
+                    pm = pipeline_model
+                    model_str = str(pm).strip() if pm is not None else ""
                     llm_endpoint = LLMEndpoint(
                         base_url=str(ep["base_url"]),
-                        model=str(ep["model"]),
+                        model=model_str,
                         api_key=ep["api_key"],
                         timeout_seconds=int(ep["timeout_seconds"]),
                         extra_headers=dict(ep["extra_headers"] or {}),

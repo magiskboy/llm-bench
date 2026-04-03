@@ -5,6 +5,7 @@ export const qk = {
 
   llmEndpoints: () => ['llm-endpoints'] as const,
   llmEndpoint: (id: UUID) => ['llm-endpoints', id] as const,
+  llmEndpointModels: (id: UUID) => ['llm-endpoints', id, 'models'] as const,
 
   pipelines: () => ['pipelines'] as const,
   pipeline: (id: UUID) => ['pipelines', id] as const,

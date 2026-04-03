@@ -4,6 +4,7 @@ import type {
   LLMEndpointCreate,
   LLMEndpointOut,
   LLMEndpointUpdate,
+  OpenAIModelsListOut,
   PipelineCreate,
   PipelineOut,
   PipelineRunOut,
@@ -38,6 +39,9 @@ export const lmbenchApi = {
       apiFetch<LLMEndpointOut>(`/api/llm-endpoints/${endpointId}`, { method: 'PATCH', json: body }),
     delete: (endpointId: UUID) =>
       apiFetch<void>(`/api/llm-endpoints/${endpointId}`, { method: 'DELETE' }),
+    /** OpenAI-compatible `GET {base_url}/models` using stored credentials. */
+    listModels: (endpointId: UUID) =>
+      apiFetch<OpenAIModelsListOut>(`/api/llm-endpoints/${endpointId}/models`),
   },
 
   pipelines: {

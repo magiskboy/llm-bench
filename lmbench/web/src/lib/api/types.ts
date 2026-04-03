@@ -5,7 +5,6 @@ export type LLMEndpointOut = {
   id: UUID
   name: string
   base_url: string
-  model: string
   api_key: string | null
   timeout_seconds: number
   extra_headers: Record<string, string>
@@ -16,10 +15,14 @@ export type LLMEndpointOut = {
 export type LLMEndpointCreate = {
   name: string
   base_url: string
-  model: string
   api_key?: string | null
   timeout_seconds?: number
   extra_headers?: Record<string, string>
+}
+
+/** OpenAI-compatible `GET /v1/models` (proxied). */
+export type OpenAIModelsListOut = {
+  data: { id: string }[]
 }
 
 export type LLMEndpointUpdate = Partial<LLMEndpointCreate>
@@ -56,6 +59,8 @@ export type PipelineOut = {
   id: UUID
   name: string
   benchmark_type: string
+  /** OpenAI `model` id for chat completions (set per pipeline). */
+  model: string | null
   params: Record<string, unknown>
   llm_endpoint_id: UUID | null
   created_at: ISODateTime
@@ -67,6 +72,7 @@ export type PipelineOut = {
 export type PipelineCreate = {
   name: string
   benchmark_type: string
+  model?: string | null
   params?: Record<string, unknown>
   llm_endpoint_id?: UUID | null
 }

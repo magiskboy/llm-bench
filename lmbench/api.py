@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid4
 
+import httpx
 from fastapi import APIRouter, Body, Depends, File, HTTPException, Response, UploadFile, status
 from fastapi.responses import FileResponse
 from sqlmodel.ext.asyncio.session import AsyncSession
@@ -15,6 +16,8 @@ from lmbench.models import (
     LLMEndpointCreate,
     LLMEndpointOut,
     LLMEndpointUpdate,
+    OpenAIModelRow,
+    OpenAIModelsListOut,
     ParamFieldOut,
     PipelineCreate,
     PipelineOut,
@@ -102,7 +105,6 @@ async def create_llm_endpoint_api(
         id=uuid4(),
         name=body.name,
         base_url=str(body.base_url).rstrip("/"),
-        model=body.model,
         api_key=body.api_key,
         timeout_seconds=body.timeout_seconds,
         extra_headers=body.extra_headers,
@@ -141,7 +143,6 @@ async def replace_llm_endpoint_api(
         {
             "name": body.name,
             "base_url": str(body.base_url).rstrip("/"),
-            "model": body.model,
             "api_key": body.api_key,
             "timeout_seconds": body.timeout_seconds,
             "extra_headers": body.extra_headers,
@@ -176,15 +177,95 @@ async def delete_llm_endpoint_api(
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
+@router.get("/llm-endpoints/{endpoint_id}/models", response_model=OpenAIModelsListOut)
+async def list_llm_endpoint_models_api(
+    endpoint_id: UUID,
+    session: AsyncSession = Depends(get_session),
+) -> Any:
+    """
+    Proxies OpenAI-compatible `GET {base_url}/models` using the stored endpoint credentials.
+    Expects `base_url` to include the `/v1` prefix when required by the provider.
+    """
+    row = await get_llm_endpoint(session, endpoint_id)
+    if not row:
+        raise HTTPException(status_code=404, detail="LLM endpoint not found")
+    base = str(row["base_url"]).rstrip("/")
+    url = f"{base}/models"
+    headers: dict[str, str] = {str(k): str(v) for k, v in (row.get("extra_headers") or {}).items()}
+    api_key = row.get("api_key")
+    if api_key:
+        headers["Authorization"] = f"Bearer {api_key}"
+    try:
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            r = await client.get(url, headers=headers)
+            r.raise_for_status()
+            payload = r.json()
+    except httpx.HTTPStatusError as e:
+        raise HTTPException(
+            status_code=502,
+            detail=f"Upstream models request failed: HTTP {e.response.status_code}",
+        ) from e
+    except (httpx.RequestError, ValueError, TypeError) as e:
+        raise HTTPException(status_code=502, detail=f"Upstream models request failed: {e}") from e
+
+    data_raw = payload.get("data") if isinstance(payload, dict) else None
+    out: list[OpenAIModelRow] = []
+    if isinstance(data_raw, list):
+        for item in data_raw:
+            if isinstance(item, dict):
+                mid = item.get("id")
+                if isinstance(mid, str) and mid.strip():
+                    out.append(OpenAIModelRow(id=mid.strip()))
+    out.sort(key=lambda x: x.id.lower())
+    return OpenAIModelsListOut(data=out)
+
+
 # --- Pipelines ---
 
 
-def _ensure_humaneval_has_llm(body: PipelineCreate) -> None:
-    if canonical_benchmark_type(body.benchmark_type) == "humaneval" and body.llm_endpoint_id is None:
+def _truthy_param(v: Any) -> bool:
+    if isinstance(v, bool):
+        return v
+    if isinstance(v, str):
+        return v.strip().lower() in {"1", "true", "yes", "y", "on"}
+    return bool(v)
+
+
+def _pipeline_requires_llm_and_model(benchmark_type: str, params: dict[str, Any]) -> bool:
+    b = canonical_benchmark_type(benchmark_type)
+    if b in {"humaneval", "livebench"}:
+        return True
+    if b == "swebench":
+        return _truthy_param(params.get("generate_predictions_with_llm", False))
+    return False
+
+
+def _validate_pipeline_constraints(
+    *,
+    benchmark_type: str,
+    params: dict[str, Any],
+    llm_endpoint_id: UUID | None,
+    model: str | None,
+) -> None:
+    if not _pipeline_requires_llm_and_model(benchmark_type, params):
+        return
+    if llm_endpoint_id is None:
         raise HTTPException(
             status_code=400,
-            detail="HumanEval pipelines require an LLM endpoint (llm_endpoint_id).",
+            detail="This benchmark requires an LLM endpoint (llm_endpoint_id).",
         )
+    if model is None or not str(model).strip():
+        raise HTTPException(
+            status_code=400,
+            detail="This benchmark requires a non-empty pipeline model.",
+        )
+
+
+def _normalize_pipeline_model(model: str | None) -> str | None:
+    if model is None:
+        return None
+    s = str(model).strip()
+    return s if s else None
 
 
 @router.post("/pipelines", response_model=PipelineOut, status_code=status.HTTP_201_CREATED)
@@ -192,7 +273,13 @@ async def create_pipeline_api(
     body: PipelineCreate,
     session: AsyncSession = Depends(get_session),
 ) -> Any:
-    _ensure_humaneval_has_llm(body)
+    params = body.params or {}
+    _validate_pipeline_constraints(
+        benchmark_type=body.benchmark_type,
+        params=params,
+        llm_endpoint_id=body.llm_endpoint_id,
+        model=body.model,
+    )
     if body.llm_endpoint_id:
         endpoint = await get_llm_endpoint(session, body.llm_endpoint_id)
         if not endpoint:
@@ -202,6 +289,7 @@ async def create_pipeline_api(
         id=uuid4(),
         name=body.name,
         benchmark_type=body.benchmark_type,
+        model=_normalize_pipeline_model(body.model),
         params=body.params,
         llm_endpoint_id=body.llm_endpoint_id,
     )
@@ -230,7 +318,13 @@ async def replace_pipeline_api(
     body: PipelineCreate,
     session: AsyncSession = Depends(get_session),
 ) -> Any:
-    _ensure_humaneval_has_llm(body)
+    params = body.params or {}
+    _validate_pipeline_constraints(
+        benchmark_type=body.benchmark_type,
+        params=params,
+        llm_endpoint_id=body.llm_endpoint_id,
+        model=body.model,
+    )
     existing = await get_pipeline(session, pipeline_id)
     if not existing:
         raise HTTPException(status_code=404, detail="Pipeline not found")
@@ -249,6 +343,7 @@ async def replace_pipeline_api(
         {
             "name": body.name,
             "benchmark_type": body.benchmark_type,
+            "model": _normalize_pipeline_model(body.model),
             "params": body.params,
             "llm_endpoint_id": body.llm_endpoint_id,
         },
@@ -276,15 +371,25 @@ async def patch_pipeline_api(
         if not endpoint:
             raise HTTPException(status_code=400, detail="Referenced llm_endpoint_id does not exist")
 
-    merged_bt = patch.get("benchmark_type", existing["benchmark_type"])
-    merged_llm = patch["llm_endpoint_id"] if "llm_endpoint_id" in patch else existing["llm_endpoint_id"]
-    if canonical_benchmark_type(str(merged_bt)) == "humaneval" and merged_llm is None:
-        raise HTTPException(
-            status_code=400,
-            detail="HumanEval pipelines require an LLM endpoint (llm_endpoint_id).",
-        )
+    merged_bt = str(patch["benchmark_type"]) if "benchmark_type" in patch else str(existing["benchmark_type"])
+    merged_params: dict[str, Any] = (
+        patch["params"] if "params" in patch and patch["params"] is not None else dict(existing.get("params") or {})
+    )
+    merged_llm = patch["llm_endpoint_id"] if "llm_endpoint_id" in patch else existing.get("llm_endpoint_id")
+    merged_model = _normalize_pipeline_model(patch["model"]) if "model" in patch else existing.get("model")
 
-    row = await update_pipeline(session, pipeline_id, patch)
+    _validate_pipeline_constraints(
+        benchmark_type=merged_bt,
+        params=merged_params,
+        llm_endpoint_id=merged_llm,
+        model=merged_model if isinstance(merged_model, str) or merged_model is None else str(merged_model),
+    )
+
+    patch_out = dict(patch)
+    if "model" in patch_out:
+        patch_out["model"] = _normalize_pipeline_model(patch_out["model"])
+
+    row = await update_pipeline(session, pipeline_id, patch_out)
     if not row:
         raise HTTPException(status_code=404, detail="Pipeline not found")
     return row

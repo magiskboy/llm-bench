@@ -12,7 +12,6 @@ from lmbench.adapters.registry import canonical_benchmark_type
 class LLMEndpointBase(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     base_url: HttpUrl
-    model: str = Field(min_length=1, max_length=200)
     api_key: str | None = Field(default=None, max_length=5000)
     timeout_seconds: int = Field(default=120, ge=1, le=3600)
     extra_headers: dict[str, str] = Field(default_factory=dict)
@@ -25,7 +24,6 @@ class LLMEndpointCreate(LLMEndpointBase):
 class LLMEndpointUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=200)
     base_url: HttpUrl | None = None
-    model: str | None = Field(default=None, min_length=1, max_length=200)
     api_key: str | None = Field(default=None, max_length=5000)
     timeout_seconds: int | None = Field(default=None, ge=1, le=3600)
     extra_headers: dict[str, str] | None = None
@@ -35,6 +33,18 @@ class LLMEndpointOut(LLMEndpointBase):
     id: UUID
     created_at: datetime
     updated_at: datetime
+
+
+class OpenAIModelRow(BaseModel):
+    """Subset of OpenAI `GET /v1/models` item."""
+
+    id: str
+
+
+class OpenAIModelsListOut(BaseModel):
+    """OpenAI-compatible `{"object":"list","data":[...]}` normalized for the UI."""
+
+    data: list[OpenAIModelRow] = Field(default_factory=list)
 
 
 ParamFieldKind = Literal["text", "number", "integer", "boolean", "file", "json"]
@@ -71,6 +81,7 @@ class UploadOut(BaseModel):
 class PipelineBase(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     benchmark_type: str = Field(min_length=1, max_length=100)
+    model: str | None = Field(default=None, max_length=200)
     params: dict[str, Any] = Field(default_factory=dict)
     llm_endpoint_id: UUID | None = None
 
@@ -87,6 +98,7 @@ class PipelineCreate(PipelineBase):
 class PipelineUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=200)
     benchmark_type: str | None = Field(default=None, min_length=1, max_length=100)
+    model: str | None = Field(default=None, max_length=200)
     params: dict[str, Any] | None = None
     llm_endpoint_id: UUID | None = None
 
