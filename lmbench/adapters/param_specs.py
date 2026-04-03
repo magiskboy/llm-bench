@@ -39,14 +39,17 @@ HUMANEVAL_OUTPUTS = (
 )
 
 SWEBENCH_INPUTS = (
-    "Inputs: `predictions_path` is either the literal `gold` (baseline) or an absolute path to "
-    "predictions compatible with SWE-bench. `run_id` is the harness run label (not the LMBench run UUID). "
-    "Optional fields tune the SWE-bench evaluation harness."
+    "Inputs (eval-only mode): `predictions_path` is either the literal `gold` (baseline) or an absolute path "
+    "to a SWE-bench predictions .json/.jsonl file containing instance_id, model_name_or_path, model_patch. "
+    "`run_id` is the harness run label (distinct from the LMBench run UUID). "
+    "Inputs (generate+eval mode): set `generate_predictions_with_llm=true` and provide a pipeline LLM endpoint; "
+    "the adapter generates `swebench.predictions.jsonl` under the run workspace. "
+    "Smoke test recommendation: `predictions_path=gold` + a single `instance_ids` value."
 )
 
 SWEBENCH_OUTPUTS = (
-    "Outputs: SWE-bench report JSON (resolved/submitted counts, resolved rate) and harness logs under "
-    "the configured report directory."
+    "Outputs: SWE-bench report JSON (resolved/submitted counts, resolved rate) plus harness logs/artifacts "
+    "under the run workspace."
 )
 
 
@@ -127,16 +130,16 @@ def swebench_param_fields() -> tuple[ParamFieldSpec, ...]:
             key="predictions_path",
             label="Predictions path",
             kind="text",
-            required=True,
-            hint='Use `gold` for baseline, or an absolute path to a predictions file/dir on the worker.',
+            required=False,
+            hint="Use `gold` for baseline, or an absolute path to a .json/.jsonl predictions file. Optional when generate_predictions_with_llm=true.",
             placeholder="gold",
         ),
         ParamFieldSpec(
             key="run_id",
             label="SWE-bench harness run id",
             kind="text",
-            required=True,
-            hint="Arbitrary label for this evaluation (passed to SWE-bench harness). Not the LMBench run UUID.",
+            required=False,
+            hint="Optional harness run label. If omitted, defaults to the LMBench run UUID.",
             placeholder="my-swe-eval-1",
         ),
         ParamFieldSpec(
@@ -167,6 +170,23 @@ def swebench_param_fields() -> tuple[ParamFieldSpec, ...]:
             max_value=64,
         ),
         ParamFieldSpec(
+            key="instance_ids",
+            label="Instance IDs (optional subset)",
+            kind="text",
+            required=False,
+            hint="Space/comma separated IDs (e.g. sympy__sympy-20590 django__django-16379).",
+            placeholder="sympy__sympy-20590",
+        ),
+        ParamFieldSpec(
+            key="cache_level",
+            label="Docker cache level",
+            kind="text",
+            required=False,
+            hint="none | base | env | instance (default env).",
+            default="env",
+            placeholder="env",
+        ),
+        ParamFieldSpec(
             key="timeout",
             label="Instance timeout (seconds)",
             kind="integer",
@@ -177,13 +197,31 @@ def swebench_param_fields() -> tuple[ParamFieldSpec, ...]:
             max_value=86400,
         ),
         ParamFieldSpec(
+            key="open_file_limit",
+            label="Open file limit",
+            kind="integer",
+            required=False,
+            hint="Linux ulimit for harness processes (default 4096).",
+            default=4096,
+            min_value=1024,
+            max_value=65535,
+        ),
+        ParamFieldSpec(
+            key="namespace",
+            label="Docker namespace",
+            kind="text",
+            required=False,
+            hint='Image namespace (default "swebench"). Use "none" for no namespace.',
+            default="swebench",
+            placeholder="swebench",
+        ),
+        ParamFieldSpec(
             key="report_dir",
             label="Report directory",
             kind="text",
             required=False,
-            hint="Directory for SWE-bench reports on the worker filesystem (default `.`).",
-            default=".",
-            placeholder=".",
+            hint="Optional report directory argument for harness; adapter runs in workspace by default.",
+            placeholder="/data/lmbench/runs/<run_id>",
         ),
         ParamFieldSpec(
             key="force_rebuild",
@@ -194,12 +232,62 @@ def swebench_param_fields() -> tuple[ParamFieldSpec, ...]:
             default=False,
         ),
         ParamFieldSpec(
+            key="rewrite_reports",
+            label="Rewrite reports only",
+            kind="boolean",
+            required=False,
+            hint="Do not run new instances; only rewrite reports from existing test outputs.",
+            default=False,
+        ),
+        ParamFieldSpec(
+            key="instance_image_tag",
+            label="Instance image tag",
+            kind="text",
+            required=False,
+            hint="Docker image tag for instance images (default latest).",
+            default="latest",
+        ),
+        ParamFieldSpec(
+            key="env_image_tag",
+            label="Environment image tag",
+            kind="text",
+            required=False,
+            hint="Docker image tag for environment images (default latest).",
+            default="latest",
+        ),
+        ParamFieldSpec(
             key="clean",
             label="Clean containers",
             kind="boolean",
             required=False,
             hint="Remove containers after run (default false).",
             default=False,
+        ),
+        ParamFieldSpec(
+            key="modal",
+            label="Run on Modal",
+            kind="boolean",
+            required=False,
+            hint="Not supported by this adapter yet (kept for schema compatibility).",
+            default=False,
+        ),
+        ParamFieldSpec(
+            key="generate_predictions_with_llm",
+            label="Generate predictions with pipeline LLM",
+            kind="boolean",
+            required=False,
+            hint="If true, adapter generates swebench.predictions.jsonl from dataset issues.",
+            default=False,
+        ),
+        ParamFieldSpec(
+            key="max_instances",
+            label="Max instances to generate",
+            kind="integer",
+            required=False,
+            hint="Only used when generate_predictions_with_llm=true. Default 5.",
+            default=5,
+            min_value=1,
+            max_value=2000,
         ),
     )
 

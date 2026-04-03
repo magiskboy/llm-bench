@@ -1,7 +1,17 @@
-- Frontend is a SPA
-- Don't modify lmbench/web/components/ui
-- Use atomic components in lmbench/web/components/ui
-- Use tanstack router to manage screens
-- Before run any yarn command, let's set node version is 22.22 via nvm use 22.22
-- Backend is used FastAPI and asyncpg as db lib
-- Run in development: docker compose watch
+- Frontend rules:
+    - root directory: lmbench/web
+    - is a SPA app written in React and Typescript and manage via vite
+    - follow best practices of tanstack router to manage screens
+    - follow best practices of shadcn to use atom UI components, muss not modify atom UI component in components/ui
+    - before run any commands, set node version via: nvm use 22.22
+    - use yarn command for all commands, don't use npm
+
+- Backend rules:
+    - root directory is lmbench
+    - package management is uv
+    - run any command via uv: uv run ...
+    - follow best practices of FastAPI to manage routes, pydantic for modeling, sqlmodel to manage db,...
+    - run:
+        - development and watch via docker compose watch. It will start backend at localhost:8000/api (with reload mode) and frontend is localhost:6173 (with HRM mode)
+        - development: docker compose up -d --> run without reloading
+        - build image: docker compose build <optional params>
