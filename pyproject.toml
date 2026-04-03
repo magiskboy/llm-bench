@@ -1,16 +1,16 @@
-chs câ[project]
+[project]
 name = "vt-bench"
 version = "0.1.0"
 description = "Add your description here"
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.11,<3.14"
 dependencies = [
     "aiosqlite>=0.20.0",
     "asyncpg>=0.31.0",
     "fastapi>=0.135.3",
     "fire>=0.7.1",
     "livebench",
-    "numpy>=2.4.4",
+    "numpy>=1.24,<2.3",
     "openai>=2.30.0",
     "pydantic>=2.12.5",
     "pydantic-settings>=2.13.1",
@@ -21,7 +21,26 @@ dependencies = [
     "swebench>=4.1.0",
     "tqdm>=4.67.3",
     "uvicorn>=0.42.0",
+    # Pin PyTorch CPU stack explicitly so `tool.uv.sources` applies (transitive deps from the vllm wheel may not).
+    "torch==2.10.0+cpu ; sys_platform == 'linux' and platform_machine == 'x86_64'",
+    "torch==2.10.0 ; sys_platform == 'linux' and platform_machine == 'aarch64'",
+    "torchvision==0.25.0+cpu ; sys_platform == 'linux' and platform_machine == 'x86_64'",
+    "torchvision==0.25.0 ; sys_platform == 'linux' and platform_machine == 'aarch64'",
+    "torchaudio==2.10.0+cpu ; sys_platform == 'linux' and platform_machine == 'x86_64'",
+    "torchaudio==2.10.0 ; sys_platform == 'linux' and platform_machine == 'aarch64'",
+    # CPU-only wheel (PyPI `vllm` pulls CUDA stack). Official assets: github.com/vllm-project/vllm/releases/tag/v0.19.0
+    "vllm @ https://github.com/vllm-project/vllm/releases/download/v0.19.0/vllm-0.19.0+cpu-cp38-abi3-manylinux_2_35_x86_64.whl ; sys_platform == 'linux' and platform_machine == 'x86_64'",
+    "vllm @ https://github.com/vllm-project/vllm/releases/download/v0.19.0/vllm-0.19.0+cpu-cp38-abi3-manylinux_2_35_aarch64.whl ; sys_platform == 'linux' and platform_machine == 'aarch64'",
 ]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
 
 [tool.uv.sources]
 livebench = { git = "https://github.com/LiveBench/LiveBench.git" }
+# Linux x86_64: +cpu wheels live on PyTorch’s CPU index. Linux aarch64: plain torch pins come from PyPI per vLLM’s CPU wheel metadata.
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux' and platform_machine == 'x86_64'" }]
+torchvision = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux' and platform_machine == 'x86_64'" }]
+torchaudio = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux' and platform_machine == 'x86_64'" }]
