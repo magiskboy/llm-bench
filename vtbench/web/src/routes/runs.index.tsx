@@ -2,6 +2,7 @@ import * as React from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 
+import type { UUID } from '@/lib/api/types'
 import { vtbenchApi } from '@/lib/api/vtbench'
 import { qk } from '@/lib/queryKeys'
 
@@ -32,12 +33,25 @@ function RunsListPage() {
     refetchInterval: 10_000,
   })
 
+  const pipelines = useQuery({
+    queryKey: qk.pipelines(),
+    queryFn: vtbenchApi.pipelines.list,
+  })
+
+  const pipelineNameById = React.useMemo(() => {
+    const map = new Map<UUID, string>()
+    for (const p of pipelines.data ?? []) map.set(p.id, p.name)
+    return map
+  }, [pipelines.data])
+
   const filtered = (runs.data ?? []).filter((r) => {
     const s = q.trim().toLowerCase()
     if (!s) return true
+    const pipeName = pipelineNameById.get(r.pipeline_id) ?? ''
     return (
       r.id.toLowerCase().includes(s) ||
       r.pipeline_id.toLowerCase().includes(s) ||
+      pipeName.toLowerCase().includes(s) ||
       r.status.toLowerCase().includes(s)
     )
   })
@@ -56,7 +70,7 @@ function RunsListPage() {
             placeholder="Search run/pipeline/status…"
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            className="w-full sm:w-64"
+            className="w-full sm:w-72"
           />
           <Input
             type="number"
@@ -76,11 +90,11 @@ function RunsListPage() {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Run</TableHead>
+              <TableHead>Run ID</TableHead>
               <TableHead>Pipeline</TableHead>
+              <TableHead>Pipeline ID</TableHead>
               <TableHead>Status</TableHead>
               <TableHead>Created</TableHead>
-              <TableHead className="w-[1%] text-right">Actions</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -99,18 +113,38 @@ function RunsListPage() {
             ) : filtered.length ? (
               filtered.map((r) => (
                 <TableRow key={r.id}>
-                  <TableCell className="font-mono text-xs">{r.id}</TableCell>
-                  <TableCell className="font-mono text-xs text-muted-foreground">{r.pipeline_id}</TableCell>
+                  <TableCell className="max-w-[min(40vw,20rem)] truncate font-mono text-xs">
+                    <Link
+                      to="/runs/$runId"
+                      params={{ runId: r.id }}
+                      className="text-muted-foreground hover:underline"
+                    >
+                      {r.id}
+                    </Link>
+                  </TableCell>
+                  <TableCell className="font-medium">
+                    <Link
+                      to="/pipelines/$pipelineId"
+                      params={{ pipelineId: r.pipeline_id }}
+                      className="hover:underline"
+                    >
+                      {pipelineNameById.get(r.pipeline_id) ?? r.pipeline_id}
+                    </Link>
+                  </TableCell>
+                  <TableCell className="max-w-[min(40vw,20rem)] truncate font-mono text-xs">
+                    <Link
+                      to="/pipelines/$pipelineId"
+                      params={{ pipelineId: r.pipeline_id }}
+                      className="text-muted-foreground hover:underline"
+                    >
+                      {r.pipeline_id}
+                    </Link>
+                  </TableCell>
                   <TableCell>
                     <RunStatusBadge status={r.status} />
                   </TableCell>
-                  <TableCell>{new Date(r.created_at).toLocaleString()}</TableCell>
-                  <TableCell className="text-right">
-                    <Button asChild variant="outline" size="sm">
-                      <Link to="/runs/$runId" params={{ runId: r.id }}>
-                        View
-                      </Link>
-                    </Button>
+                  <TableCell className="text-muted-foreground">
+                    {new Date(r.created_at).toLocaleString()}
                   </TableCell>
                 </TableRow>
               ))

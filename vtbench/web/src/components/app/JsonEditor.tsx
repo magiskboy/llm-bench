@@ -43,12 +43,12 @@ export function JsonEditor({
   }
 
   return (
-    <div className={cn('space-y-1.5', className)}>
+    <div className={cn('w-full space-y-1.5', className)}>
       <Textarea
         value={text}
         onChange={(e) => handleChange(e.target.value)}
         placeholder={placeholder}
-        className="min-h-40 font-mono text-xs"
+        className="min-h-40 w-full font-mono text-xs"
       />
       {error ? <div className="text-xs text-destructive">{error}</div> : null}
     </div>

@@ -1,5 +1,5 @@
 import { Link, Outlet, useRouterState } from '@tanstack/react-router'
-import { FlaskConical, GitBranch, Home, PlayCircle, Stethoscope } from 'lucide-react'
+import { FlaskConical, GitBranch, Home, PlayCircle } from 'lucide-react'
 
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
@@ -10,7 +10,6 @@ const navItems = [
   { to: '/llm-endpoints', label: 'LLM Endpoints', icon: FlaskConical },
   { to: '/pipelines', label: 'Pipelines', icon: GitBranch },
   { to: '/runs', label: 'Runs', icon: PlayCircle },
-  { to: '/health', label: 'Health', icon: Stethoscope },
 ] as const
 
 export function AppShell() {

@@ -163,14 +163,18 @@ export function PipelineForm({
   const benchmarkSelectValue = form.benchmark_type || (benchmarkTypes.data?.[0]?.id ?? '')
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <p className="text-sm text-muted-foreground">
         Define how a benchmark run will be executed.
       </p>
 
-      <div className="space-y-4">
+      <div className="flex w-full min-w-0 flex-col space-y-4">
         <Field label="Name">
-          <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+          <Input
+            className="w-full"
+            value={form.name}
+            onChange={(e) => setForm({ ...form, name: e.target.value })}
+          />
         </Field>
         <Field
           label="Benchmark type"
@@ -182,15 +186,15 @@ export function PipelineForm({
           }
         >
           {benchmarkTypes.isLoading ? (
-            <div className="rounded-md border border-input bg-transparent px-3 py-2 text-sm text-muted-foreground">
+            <div className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm text-muted-foreground">
               Loading benchmark types…
             </div>
           ) : benchmarkTypes.isError ? (
-            <div className="rounded-md border border-destructive/50 bg-transparent px-3 py-2 text-sm text-destructive">
+            <div className="w-full rounded-md border border-destructive/50 bg-transparent px-3 py-2 text-sm text-destructive">
               {String(benchmarkTypes.error)}
             </div>
           ) : !(benchmarkTypes.data ?? []).length ? (
-            <div className="rounded-md border border-input bg-transparent px-3 py-2 text-sm text-muted-foreground">
+            <div className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm text-muted-foreground">
               No benchmark types available from the server.
             </div>
           ) : (
@@ -205,7 +209,7 @@ export function PipelineForm({
                 })
               }}
             >
-              <SelectTrigger className="w-full max-w-xl">
+              <SelectTrigger className="w-full min-w-0">
                 <SelectValue placeholder="Select benchmark type" />
               </SelectTrigger>
               <SelectContent>
@@ -226,27 +230,6 @@ export function PipelineForm({
             </Select>
           )}
         </Field>
-        {selectedSpec && (selectedSpec.inputs_description || selectedSpec.outputs_description) ? (
-          <div className="flex max-w-3xl items-center gap-2 rounded-lg border bg-muted/30 px-3 py-2 text-sm">
-            <span className="font-medium">Benchmark I/O</span>
-            <HintTrigger aria-label="Benchmark inputs and outputs">
-              <div className="space-y-2">
-                {selectedSpec.inputs_description ? (
-                  <div>
-                    <div className="font-medium">Inputs</div>
-                    <p className="text-xs opacity-90">{selectedSpec.inputs_description}</p>
-                  </div>
-                ) : null}
-                {selectedSpec.outputs_description ? (
-                  <div>
-                    <div className="font-medium">Outputs</div>
-                    <p className="text-xs opacity-90">{selectedSpec.outputs_description}</p>
-                  </div>
-                ) : null}
-              </div>
-            </HintTrigger>
-          </div>
-        ) : null}
         <Field
           label="LLM endpoint"
           description={
@@ -264,7 +247,7 @@ export function PipelineForm({
               })
             }
           >
-            <SelectTrigger className="w-full max-w-xl">
+            <SelectTrigger className="w-full min-w-0">
               <SelectValue
                 placeholder={humanevalNeedsLlm ? 'Select an endpoint (required)' : 'Select an endpoint (optional)'}
               />
@@ -282,7 +265,7 @@ export function PipelineForm({
             </SelectContent>
           </Select>
         </Field>
-        <div className="space-y-2">
+        <div className="w-full space-y-4">
           <div className="flex items-center gap-1.5">
             <div className="text-sm font-medium">Benchmark parameters</div>
             <HintTrigger aria-label="About benchmark parameters">
@@ -298,7 +281,7 @@ export function PipelineForm({
             setJsonDrafts={setJsonDrafts}
           />
         </div>
-        <details className="group max-w-4xl rounded-lg border bg-card">
+        <details className="group w-full rounded-lg border bg-card">
           <summary className="flex cursor-pointer list-none items-center gap-1.5 px-3 py-2 text-sm font-medium select-none [&::-webkit-details-marker]:hidden">
             <span className="flex-1">Advanced: full params JSON</span>
             <HintTrigger aria-label="About advanced JSON">

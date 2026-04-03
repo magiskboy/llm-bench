@@ -1,12 +1,11 @@
 import * as React from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Play, Plus } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
+import { Plus } from 'lucide-react'
 
 import type { UUID } from '@/lib/api/types'
 import { vtbenchApi } from '@/lib/api/vtbench'
 import { qk } from '@/lib/queryKeys'
-import { toastError, toastSuccess } from '@/lib/notify'
 
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -25,7 +24,6 @@ export const Route = createFileRoute('/pipelines/')({
 })
 
 function PipelinesListPage() {
-  const qc = useQueryClient()
   const [q, setQ] = React.useState('')
 
   const pipelines = useQuery({
@@ -36,16 +34,6 @@ function PipelinesListPage() {
   const endpoints = useQuery({
     queryKey: qk.llmEndpoints(),
     queryFn: vtbenchApi.llmEndpoints.list,
-  })
-
-  const startRunMutation = useMutation({
-    mutationFn: (pipelineId: UUID) => vtbenchApi.pipelines.startRun(pipelineId),
-    onSuccess: async (data) => {
-      toastSuccess('Run enqueued')
-      await qc.invalidateQueries({ queryKey: qk.runs(50) })
-      qc.setQueryData(qk.run(data.run_id), undefined)
-    },
-    onError: (e) => toastError(e, 'Failed to start run'),
   })
 
   const endpointNameById = React.useMemo(() => {
@@ -94,9 +82,9 @@ function PipelinesListPage() {
           <TableHeader>
             <TableRow>
               <TableHead>Name</TableHead>
+              <TableHead>ID</TableHead>
               <TableHead>Benchmark</TableHead>
               <TableHead>Endpoint</TableHead>
-              <TableHead className="w-[1%] text-right">Actions</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -120,29 +108,30 @@ function PipelinesListPage() {
                       {p.name}
                     </Link>
                   </TableCell>
+                  <TableCell className="max-w-[min(40vw,20rem)] truncate font-mono text-xs">
+                    <Link
+                      to="/pipelines/$pipelineId"
+                      params={{ pipelineId: p.id }}
+                      className="text-muted-foreground hover:underline"
+                    >
+                      {p.id}
+                    </Link>
+                  </TableCell>
                   <TableCell>
                     <Badge variant="secondary">{p.benchmark_type}</Badge>
                   </TableCell>
                   <TableCell className="max-w-[min(40vw,28rem)] truncate text-muted-foreground">
-                    {p.llm_endpoint_id ? endpointNameById.get(p.llm_endpoint_id) ?? p.llm_endpoint_id : '(none)'}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex items-center justify-end gap-2">
-                      <Button asChild variant="outline" size="sm">
-                        <Link to="/pipelines/$pipelineId" params={{ pipelineId: p.id }}>
-                          Open
-                        </Link>
-                      </Button>
-                      <Button
-                        variant="default"
-                        size="sm"
-                        onClick={() => startRunMutation.mutate(p.id)}
-                        disabled={startRunMutation.isPending}
+                    {p.llm_endpoint_id ? (
+                      <Link
+                        to="/llm-endpoints/$endpointId"
+                        params={{ endpointId: p.llm_endpoint_id }}
+                        className="hover:underline"
                       >
-                        <Play className="h-4 w-4" />
-                        Run
-                      </Button>
-                    </div>
+                        {endpointNameById.get(p.llm_endpoint_id) ?? p.llm_endpoint_id}
+                      </Link>
+                    ) : (
+                      '(none)'
+                    )}
                   </TableCell>
                 </TableRow>
               ))

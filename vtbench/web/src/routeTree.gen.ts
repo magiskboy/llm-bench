@@ -12,13 +12,15 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as RunsRouteImport } from './routes/runs'
 import { Route as PipelinesRouteImport } from './routes/pipelines'
 import { Route as LlmEndpointsRouteImport } from './routes/llm-endpoints'
-import { Route as HealthRouteImport } from './routes/health'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as RunsIndexRouteImport } from './routes/runs.index'
 import { Route as PipelinesIndexRouteImport } from './routes/pipelines.index'
+import { Route as LlmEndpointsIndexRouteImport } from './routes/llm-endpoints.index'
 import { Route as RunsRunIdRouteImport } from './routes/runs.$runId'
 import { Route as PipelinesNewRouteImport } from './routes/pipelines.new'
 import { Route as PipelinesPipelineIdRouteImport } from './routes/pipelines.$pipelineId'
+import { Route as LlmEndpointsNewRouteImport } from './routes/llm-endpoints.new'
+import { Route as LlmEndpointsEndpointIdRouteImport } from './routes/llm-endpoints.$endpointId'
 
 const RunsRoute = RunsRouteImport.update({
   id: '/runs',
@@ -33,11 +35,6 @@ const PipelinesRoute = PipelinesRouteImport.update({
 const LlmEndpointsRoute = LlmEndpointsRouteImport.update({
   id: '/llm-endpoints',
   path: '/llm-endpoints',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const HealthRoute = HealthRouteImport.update({
-  id: '/health',
-  path: '/health',
   getParentRoute: () => rootRouteImport,
 } as any)
 const IndexRoute = IndexRouteImport.update({
@@ -55,6 +52,11 @@ const PipelinesIndexRoute = PipelinesIndexRouteImport.update({
   path: '/',
   getParentRoute: () => PipelinesRoute,
 } as any)
+const LlmEndpointsIndexRoute = LlmEndpointsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => LlmEndpointsRoute,
+} as any)
 const RunsRunIdRoute = RunsRunIdRouteImport.update({
   id: '/$runId',
   path: '/$runId',
@@ -70,39 +72,54 @@ const PipelinesPipelineIdRoute = PipelinesPipelineIdRouteImport.update({
   path: '/$pipelineId',
   getParentRoute: () => PipelinesRoute,
 } as any)
+const LlmEndpointsNewRoute = LlmEndpointsNewRouteImport.update({
+  id: '/new',
+  path: '/new',
+  getParentRoute: () => LlmEndpointsRoute,
+} as any)
+const LlmEndpointsEndpointIdRoute = LlmEndpointsEndpointIdRouteImport.update({
+  id: '/$endpointId',
+  path: '/$endpointId',
+  getParentRoute: () => LlmEndpointsRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/health': typeof HealthRoute
-  '/llm-endpoints': typeof LlmEndpointsRoute
+  '/llm-endpoints': typeof LlmEndpointsRouteWithChildren
   '/pipelines': typeof PipelinesRouteWithChildren
   '/runs': typeof RunsRouteWithChildren
+  '/llm-endpoints/$endpointId': typeof LlmEndpointsEndpointIdRoute
+  '/llm-endpoints/new': typeof LlmEndpointsNewRoute
   '/pipelines/$pipelineId': typeof PipelinesPipelineIdRoute
   '/pipelines/new': typeof PipelinesNewRoute
   '/runs/$runId': typeof RunsRunIdRoute
+  '/llm-endpoints/': typeof LlmEndpointsIndexRoute
   '/pipelines/': typeof PipelinesIndexRoute
   '/runs/': typeof RunsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/health': typeof HealthRoute
-  '/llm-endpoints': typeof LlmEndpointsRoute
+  '/llm-endpoints/$endpointId': typeof LlmEndpointsEndpointIdRoute
+  '/llm-endpoints/new': typeof LlmEndpointsNewRoute
   '/pipelines/$pipelineId': typeof PipelinesPipelineIdRoute
   '/pipelines/new': typeof PipelinesNewRoute
   '/runs/$runId': typeof RunsRunIdRoute
+  '/llm-endpoints': typeof LlmEndpointsIndexRoute
   '/pipelines': typeof PipelinesIndexRoute
   '/runs': typeof RunsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/health': typeof HealthRoute
-  '/llm-endpoints': typeof LlmEndpointsRoute
+  '/llm-endpoints': typeof LlmEndpointsRouteWithChildren
   '/pipelines': typeof PipelinesRouteWithChildren
   '/runs': typeof RunsRouteWithChildren
+  '/llm-endpoints/$endpointId': typeof LlmEndpointsEndpointIdRoute
+  '/llm-endpoints/new': typeof LlmEndpointsNewRoute
   '/pipelines/$pipelineId': typeof PipelinesPipelineIdRoute
   '/pipelines/new': typeof PipelinesNewRoute
   '/runs/$runId': typeof RunsRunIdRoute
+  '/llm-endpoints/': typeof LlmEndpointsIndexRoute
   '/pipelines/': typeof PipelinesIndexRoute
   '/runs/': typeof RunsIndexRoute
 }
@@ -110,43 +127,47 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/health'
     | '/llm-endpoints'
     | '/pipelines'
     | '/runs'
+    | '/llm-endpoints/$endpointId'
+    | '/llm-endpoints/new'
     | '/pipelines/$pipelineId'
     | '/pipelines/new'
     | '/runs/$runId'
+    | '/llm-endpoints/'
     | '/pipelines/'
     | '/runs/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/health'
-    | '/llm-endpoints'
+    | '/llm-endpoints/$endpointId'
+    | '/llm-endpoints/new'
     | '/pipelines/$pipelineId'
     | '/pipelines/new'
     | '/runs/$runId'
+    | '/llm-endpoints'
     | '/pipelines'
     | '/runs'
   id:
     | '__root__'
     | '/'
-    | '/health'
     | '/llm-endpoints'
     | '/pipelines'
     | '/runs'
+    | '/llm-endpoints/$endpointId'
+    | '/llm-endpoints/new'
     | '/pipelines/$pipelineId'
     | '/pipelines/new'
     | '/runs/$runId'
+    | '/llm-endpoints/'
     | '/pipelines/'
     | '/runs/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  HealthRoute: typeof HealthRoute
-  LlmEndpointsRoute: typeof LlmEndpointsRoute
+  LlmEndpointsRoute: typeof LlmEndpointsRouteWithChildren
   PipelinesRoute: typeof PipelinesRouteWithChildren
   RunsRoute: typeof RunsRouteWithChildren
 }
@@ -174,13 +195,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LlmEndpointsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/health': {
-      id: '/health'
-      path: '/health'
-      fullPath: '/health'
-      preLoaderRoute: typeof HealthRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/': {
       id: '/'
       path: '/'
@@ -201,6 +215,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/pipelines/'
       preLoaderRoute: typeof PipelinesIndexRouteImport
       parentRoute: typeof PipelinesRoute
+    }
+    '/llm-endpoints/': {
+      id: '/llm-endpoints/'
+      path: '/'
+      fullPath: '/llm-endpoints/'
+      preLoaderRoute: typeof LlmEndpointsIndexRouteImport
+      parentRoute: typeof LlmEndpointsRoute
     }
     '/runs/$runId': {
       id: '/runs/$runId'
@@ -223,8 +244,38 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PipelinesPipelineIdRouteImport
       parentRoute: typeof PipelinesRoute
     }
+    '/llm-endpoints/new': {
+      id: '/llm-endpoints/new'
+      path: '/new'
+      fullPath: '/llm-endpoints/new'
+      preLoaderRoute: typeof LlmEndpointsNewRouteImport
+      parentRoute: typeof LlmEndpointsRoute
+    }
+    '/llm-endpoints/$endpointId': {
+      id: '/llm-endpoints/$endpointId'
+      path: '/$endpointId'
+      fullPath: '/llm-endpoints/$endpointId'
+      preLoaderRoute: typeof LlmEndpointsEndpointIdRouteImport
+      parentRoute: typeof LlmEndpointsRoute
+    }
   }
 }
+
+interface LlmEndpointsRouteChildren {
+  LlmEndpointsEndpointIdRoute: typeof LlmEndpointsEndpointIdRoute
+  LlmEndpointsNewRoute: typeof LlmEndpointsNewRoute
+  LlmEndpointsIndexRoute: typeof LlmEndpointsIndexRoute
+}
+
+const LlmEndpointsRouteChildren: LlmEndpointsRouteChildren = {
+  LlmEndpointsEndpointIdRoute: LlmEndpointsEndpointIdRoute,
+  LlmEndpointsNewRoute: LlmEndpointsNewRoute,
+  LlmEndpointsIndexRoute: LlmEndpointsIndexRoute,
+}
+
+const LlmEndpointsRouteWithChildren = LlmEndpointsRoute._addFileChildren(
+  LlmEndpointsRouteChildren,
+)
 
 interface PipelinesRouteChildren {
   PipelinesPipelineIdRoute: typeof PipelinesPipelineIdRoute
@@ -256,8 +307,7 @@ const RunsRouteWithChildren = RunsRoute._addFileChildren(RunsRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  HealthRoute: HealthRoute,
-  LlmEndpointsRoute: LlmEndpointsRoute,
+  LlmEndpointsRoute: LlmEndpointsRouteWithChildren,
   PipelinesRoute: PipelinesRouteWithChildren,
   RunsRoute: RunsRouteWithChildren,
 }

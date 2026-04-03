@@ -11,7 +11,5 @@ export const qk = {
 
   runs: (limit: number) => ['runs', { limit }] as const,
   run: (id: UUID) => ['runs', id] as const,
-
-  health: () => ['health'] as const,
 }
 

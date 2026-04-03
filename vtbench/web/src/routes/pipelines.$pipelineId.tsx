@@ -11,7 +11,6 @@ import { toastError, toastSuccess } from '@/lib/notify'
 import { PipelineForm } from '@/components/app/PipelineForm'
 import { RunStatusBadge } from '@/components/app/RunStatusBadge'
 import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -81,12 +80,6 @@ function PipelineDetailPage() {
           <div className="mt-1 text-2xl font-semibold tracking-tight">
             {pipeline.data?.name ?? 'Pipeline'}
           </div>
-          {pipeline.data ? (
-            <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-              <Badge variant="secondary">{pipeline.data.benchmark_type}</Badge>
-              <span className="font-mono text-xs">{pipeline.data.id}</span>
-            </div>
-          ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button
@@ -148,15 +141,11 @@ function PipelineDetailPage() {
           {String(pipeline.error)}
         </div>
       ) : pipeline.data ? (
-        <>
-          <section className="space-y-3">
+        <div className="flex flex-col gap-8 lg:grid lg:grid-cols-2 lg:items-start lg:gap-8">
+          <section className="min-w-0 space-y-3">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
               <h2 className="text-sm font-medium text-muted-foreground">Configuration</h2>
               <div className="flex flex-wrap gap-x-6 gap-y-1 text-xs text-muted-foreground">
-                <span>
-                  LLM endpoint:{' '}
-                  <span className="font-mono text-foreground">{pipeline.data.llm_endpoint_id ?? '(none)'}</span>
-                </span>
                 <span>Updated {new Date(pipeline.data.updated_at).toLocaleString()}</span>
               </div>
             </div>
@@ -164,45 +153,48 @@ function PipelineDetailPage() {
               <PipelineForm initial={pipeline.data} />
             </div>
           </section>
-        </>
-      ) : null}
 
-      <section className="space-y-3">
-        <h2 className="text-sm font-medium text-muted-foreground">Runs</h2>
-        <div className="overflow-hidden rounded-xl border bg-card">
-          <div className="divide-y">
-            {runs.isLoading ? (
-              <div className="p-4 text-sm text-muted-foreground">Loading…</div>
-            ) : runs.isError ? (
-              <div className="p-4 text-sm text-destructive">{String(runs.error)}</div>
-            ) : myRuns.length ? (
-              myRuns.map((r) => (
-                <div
-                  key={r.id}
-                  className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
-                >
-                  <div className="min-w-0">
-                    <div className="truncate font-mono text-xs">{r.id}</div>
-                    <div className="mt-1 text-xs text-muted-foreground">
-                      {new Date(r.created_at).toLocaleString()}
+          <section className="min-w-0 space-y-3">
+            <h2 className="text-sm font-medium text-muted-foreground">Runs</h2>
+            <div className="overflow-hidden rounded-xl border bg-card">
+              <div className="divide-y">
+                {runs.isLoading ? (
+                  <div className="p-4 text-sm text-muted-foreground">Loading…</div>
+                ) : runs.isError ? (
+                  <div className="p-4 text-sm text-destructive">{String(runs.error)}</div>
+                ) : myRuns.length ? (
+                  myRuns.map((r) => (
+                    <div
+                      key={r.id}
+                      className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Link
+                            to="/runs/$runId"
+                            params={{ runId: r.id }}
+                            className="block min-w-0 truncate font-mono text-xs font-medium hover:underline"
+                          >
+                            {r.id}
+                          </Link>
+                          <RunStatusBadge status={r.status} />
+                        </div>
+                        <div className="mt-1 text-xs text-muted-foreground">
+                          {new Date(r.created_at).toLocaleString()}
+                        </div>
+                      </div>
                     </div>
+                  ))
+                ) : (
+                  <div className="flex min-h-28 items-center justify-center p-6 text-center text-sm text-muted-foreground">
+                    No runs for this pipeline yet.
                   </div>
-                  <div className="flex shrink-0 flex-wrap items-center gap-2">
-                    <RunStatusBadge status={r.status} />
-                    <Button asChild variant="outline" size="sm">
-                      <Link to="/runs/$runId" params={{ runId: r.id }}>
-                        View
-                      </Link>
-                    </Button>
-                  </div>
-                </div>
-              ))
-            ) : (
-              <div className="p-6 text-sm text-muted-foreground">No runs for this pipeline yet.</div>
-            )}
-          </div>
+                )}
+              </div>
+            </div>
+          </section>
         </div>
-      </section>
+      ) : null}
     </div>
   )
 }

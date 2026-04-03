@@ -39,7 +39,7 @@ function JsonParamField({
   return (
     <Field label={label} description={field.hint || undefined}>
       <Textarea
-        className="font-mono text-xs"
+        className="w-full font-mono text-xs"
         rows={4}
         value={draft}
         placeholder={field.placeholder ?? '{}'}
@@ -71,12 +71,12 @@ function FileOrPathField({
   })
 
   return (
-    <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+    <div className="flex w-full min-w-0 flex-col gap-2 sm:flex-row sm:items-center">
       <Input
         value={str}
         onChange={(e) => onChange(e.target.value)}
         placeholder={field.placeholder ?? 'Absolute path on the server'}
-        className="min-w-0 flex-1 font-mono text-xs"
+        className="w-full min-w-0 flex-1 font-mono text-xs"
       />
       <div className="flex shrink-0 items-center gap-2">
         <input
@@ -140,6 +140,7 @@ export function BenchmarkParamsForm({
             return (
               <Field key={f.key} label={label} description={f.hint || undefined}>
                 <Input
+                  className="w-full"
                   value={typeof raw === 'string' ? raw : raw === undefined || raw === null ? '' : String(raw)}
                   onChange={(e) => set(e.target.value)}
                   placeholder={f.placeholder ?? undefined}
@@ -150,6 +151,7 @@ export function BenchmarkParamsForm({
             return (
               <Field key={f.key} label={label} description={f.hint || undefined}>
                 <Input
+                  className="w-full"
                   type="number"
                   step="any"
                   min={f.min_value ?? undefined}
@@ -172,6 +174,7 @@ export function BenchmarkParamsForm({
             return (
               <Field key={f.key} label={label} description={f.hint || undefined}>
                 <Input
+                  className="w-full"
                   type="number"
                   step={1}
                   min={f.min_value ?? undefined}

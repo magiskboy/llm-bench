@@ -52,7 +52,7 @@ export function Field({
   className?: string
 }) {
   return (
-    <div className={cn('space-y-1.5', className)}>
+    <div className={cn('w-full min-w-0 space-y-1.5', className)}>
       <div className="flex items-start gap-1.5">
         <Label className="text-sm leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
           {label}
