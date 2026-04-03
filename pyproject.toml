@@ -12,6 +12,7 @@ dependencies = [
     "openai>=2.30.0",
     "pydantic>=2.12.5",
     "pydantic-settings>=2.13.1",
+    "python-multipart>=0.0.22",
     "redis>=5.0.0",
     "rq>=2.0.0",
     "swebench>=4.1.0",

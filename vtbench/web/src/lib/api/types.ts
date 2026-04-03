@@ -24,6 +24,34 @@ export type LLMEndpointCreate = {
 
 export type LLMEndpointUpdate = Partial<LLMEndpointCreate>
 
+export type ParamFieldKind = 'text' | 'number' | 'integer' | 'boolean' | 'file' | 'json'
+
+export type ParamFieldOut = {
+  key: string
+  label: string
+  kind: ParamFieldKind
+  required?: boolean
+  hint: string
+  default?: unknown
+  placeholder?: string | null
+  min_value?: number | null
+  max_value?: number | null
+  accept?: string | null
+}
+
+export type BenchmarkTypeOut = {
+  id: string
+  label: string
+  description: string
+  inputs_description: string
+  outputs_description: string
+  param_fields: ParamFieldOut[]
+}
+
+export type UploadOut = {
+  path: string
+}
+
 export type PipelineOut = {
   id: UUID
   name: string

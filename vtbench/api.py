@@ -1,20 +1,27 @@
 from __future__ import annotations
 
+from dataclasses import asdict
+from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, HTTPException, Response, status
+from fastapi import APIRouter, File, HTTPException, Response, UploadFile, status
 
+from vtbench.adapters.registry import canonical_benchmark_type, list_benchmark_types
 from vtbench.models import (
+    BenchmarkTypeOut,
     LLMEndpointCreate,
     LLMEndpointOut,
     LLMEndpointUpdate,
+    ParamFieldOut,
     PipelineCreate,
     PipelineOut,
     PipelineRunOut,
     PipelineRunStartOut,
     PipelineUpdate,
+    UploadOut,
 )
+from vtbench.settings import settings
 from vtbench.queue import get_queue
 from vtbench.repo import (
     create_llm_endpoint,
@@ -36,9 +43,47 @@ from vtbench.utils import get_pool
 
 router = APIRouter()
 
+_MAX_UPLOAD_BYTES = 50 * 1024 * 1024
+
 @router.get("/")
 def api():
     return "api"
+
+
+# --- Benchmark types ---
+
+
+@router.get("/benchmark-types", response_model=list[BenchmarkTypeOut])
+async def list_benchmark_types_api() -> Any:
+    out: list[BenchmarkTypeOut] = []
+    for t in list_benchmark_types():
+        out.append(
+            BenchmarkTypeOut(
+                id=t.id,
+                label=t.label,
+                description=t.description,
+                inputs_description=t.inputs_description,
+                outputs_description=t.outputs_description,
+                param_fields=[ParamFieldOut.model_validate(asdict(pf)) for pf in t.param_fields],
+            )
+        )
+    return out
+
+
+@router.post("/uploads", response_model=UploadOut, status_code=status.HTTP_201_CREATED)
+async def upload_file_api(file: UploadFile = File(...)) -> Any:
+    raw = await file.read()
+    if len(raw) > _MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="File too large (max 50MB)")
+    dest_dir = Path(settings.upload_dir)
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    suffix = Path(file.filename or "upload").suffix
+    if len(suffix) > 32:
+        suffix = ""
+    name = f"{uuid4().hex}{suffix}"
+    dest = dest_dir / name
+    dest.write_bytes(raw)
+    return UploadOut(path=str(dest.resolve()))
 
 
 # --- LLM Endpoints ---
@@ -120,8 +165,17 @@ async def delete_llm_endpoint_api(endpoint_id: UUID) -> Response:
 # --- Pipelines ---
 
 
+def _ensure_humaneval_has_llm(body: PipelineCreate) -> None:
+    if canonical_benchmark_type(body.benchmark_type) == "humaneval" and body.llm_endpoint_id is None:
+        raise HTTPException(
+            status_code=400,
+            detail="HumanEval pipelines require an LLM endpoint (llm_endpoint_id).",
+        )
+
+
 @router.post("/pipelines", response_model=PipelineOut, status_code=status.HTTP_201_CREATED)
 async def create_pipeline_api(body: PipelineCreate) -> Any:
+    _ensure_humaneval_has_llm(body)
     pool = get_pool()
     if body.llm_endpoint_id:
         endpoint = await get_llm_endpoint(pool, body.llm_endpoint_id)
@@ -155,6 +209,7 @@ async def get_pipeline_api(pipeline_id: UUID) -> Any:
 
 @router.put("/pipelines/{pipeline_id}", response_model=PipelineOut)
 async def replace_pipeline_api(pipeline_id: UUID, body: PipelineCreate) -> Any:
+    _ensure_humaneval_has_llm(body)
     pool = get_pool()
     existing = await get_pipeline(pool, pipeline_id)
     if not existing:
@@ -179,11 +234,23 @@ async def replace_pipeline_api(pipeline_id: UUID, body: PipelineCreate) -> Any:
 @router.patch("/pipelines/{pipeline_id}", response_model=PipelineOut)
 async def patch_pipeline_api(pipeline_id: UUID, body: PipelineUpdate) -> Any:
     pool = get_pool()
+    existing = await get_pipeline(pool, pipeline_id)
+    if not existing:
+        raise HTTPException(status_code=404, detail="Pipeline not found")
     patch: dict[str, Any] = body.model_dump(exclude_unset=True)
     if "llm_endpoint_id" in patch and patch["llm_endpoint_id"] is not None:
         endpoint = await get_llm_endpoint(pool, patch["llm_endpoint_id"])
         if not endpoint:
             raise HTTPException(status_code=400, detail="Referenced llm_endpoint_id does not exist")
+
+    merged_bt = patch.get("benchmark_type", existing["benchmark_type"])
+    merged_llm = patch["llm_endpoint_id"] if "llm_endpoint_id" in patch else existing["llm_endpoint_id"]
+    if canonical_benchmark_type(str(merged_bt)) == "humaneval" and merged_llm is None:
+        raise HTTPException(
+            status_code=400,
+            detail="HumanEval pipelines require an LLM endpoint (llm_endpoint_id).",
+        )
+
     row = await update_pipeline(pool, pipeline_id, patch)
     if not row:
         raise HTTPException(status_code=404, detail="Pipeline not found")

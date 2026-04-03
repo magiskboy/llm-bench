@@ -5,6 +5,11 @@ import { Play, Plus, Trash2 } from 'lucide-react'
 
 import type { PipelineCreate, PipelineOut, UUID } from '@/lib/api/types'
 import { vtbenchApi } from '@/lib/api/vtbench'
+import {
+  defaultParamsFromFields,
+  paramsSatisfySchema,
+  pruneOptionalEmptyParams,
+} from '@/lib/benchmarkParams'
 import { qk } from '@/lib/queryKeys'
 import { toastError, toastSuccess } from '@/lib/notify'
 
@@ -47,8 +52,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Field } from '@/components/app/Field'
+import { BenchmarkParamsForm } from '@/components/app/BenchmarkParamsForm'
+import { Field, HintTrigger } from '@/components/app/Field'
 import { JsonEditor } from '@/components/app/JsonEditor'
+
+/** Radix Select disallows empty string on SelectItem; map this to null in form state. */
+const NO_LLM_ENDPOINT = '__none__'
 
 function PipelineDialog({
   open,
@@ -61,6 +70,11 @@ function PipelineDialog({
 }) {
   const qc = useQueryClient()
   const isEdit = Boolean(initial)
+
+  const benchmarkTypes = useQuery({
+    queryKey: qk.benchmarkTypes(),
+    queryFn: vtbenchApi.benchmarkTypes.list,
+  })
 
   const endpoints = useQuery({
     queryKey: qk.llmEndpoints(),
@@ -75,21 +89,31 @@ function PipelineDialog({
   }))
 
   React.useEffect(() => {
+    const list = benchmarkTypes.data
+    const bench = initial?.benchmark_type ?? (list?.length ? list[0].id : '')
+    const meta = list?.find((t) => t.id === bench)
+    const defaults = defaultParamsFromFields(meta?.param_fields ?? [])
     setForm({
       name: initial?.name ?? '',
-      benchmark_type: initial?.benchmark_type ?? '',
+      benchmark_type: bench,
       llm_endpoint_id: initial?.llm_endpoint_id ?? null,
-      params: initial?.params ?? {},
+      params: initial ? (initial.params ?? {}) : defaults,
     })
-  }, [initial, open])
+  }, [initial, open, benchmarkTypes.data])
+
+  const selectedSpec = (benchmarkTypes.data ?? []).find((t) => t.id === form.benchmark_type)
 
   const mutation = useMutation({
     mutationFn: async () => {
+      const fields = selectedSpec?.param_fields ?? []
+      const rawParams = form.params ?? {}
+      const paramsPayload =
+        fields.length > 0 ? pruneOptionalEmptyParams(fields, rawParams) : rawParams
       const payload: PipelineCreate = {
         name: form.name.trim(),
         benchmark_type: form.benchmark_type.trim(),
         llm_endpoint_id: form.llm_endpoint_id ?? null,
-        params: form.params ?? {},
+        params: paramsPayload,
       }
       if (isEdit && initial) return vtbenchApi.pipelines.patch(initial.id, payload)
       return vtbenchApi.pipelines.create(payload)
@@ -102,11 +126,33 @@ function PipelineDialog({
     onError: (e) => toastError(e, 'Failed to save pipeline'),
   })
 
-  const canSubmit = form.name.trim() && form.benchmark_type.trim()
+  const paramsOk =
+    !selectedSpec?.param_fields?.length ||
+    paramsSatisfySchema(selectedSpec.param_fields, form.params ?? {})
+
+  const humanevalNeedsLlm = selectedSpec?.id === 'humaneval'
+  const llmOk = !humanevalNeedsLlm || form.llm_endpoint_id != null
+
+  const canSubmit =
+    form.name.trim() &&
+    form.benchmark_type.trim() &&
+    !benchmarkTypes.isLoading &&
+    !benchmarkTypes.isError &&
+    paramsOk &&
+    llmOk
+
+  const catalogIds = React.useMemo(
+    () => new Set((benchmarkTypes.data ?? []).map((t) => t.id)),
+    [benchmarkTypes.data],
+  )
+  const legacyBenchmarkType =
+    form.benchmark_type && !catalogIds.has(form.benchmark_type) ? form.benchmark_type : null
+  const benchmarkSelectValue =
+    form.benchmark_type || (benchmarkTypes.data?.[0]?.id ?? '')
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-xl">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{isEdit ? 'Edit pipeline' : 'New pipeline'}</DialogTitle>
           <DialogDescription>Define how a benchmark run will be executed.</DialogDescription>
@@ -116,25 +162,107 @@ function PipelineDialog({
           <Field label="Name">
             <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
           </Field>
-          <Field label="Benchmark type" description="Example: humaneval, swebench (depends on backend adapters)">
-            <Input
-              value={form.benchmark_type}
-              onChange={(e) => setForm({ ...form, benchmark_type: e.target.value })}
-              placeholder="humaneval"
-            />
+          <Field
+            label="Benchmark type"
+            description={
+              selectedSpec?.description ??
+              (legacyBenchmarkType
+                ? `Legacy value "${legacyBenchmarkType}" is not in the current catalog; pick a supported type or save to normalize.`
+                : 'Select a benchmark adapter.')
+            }
+          >
+            {benchmarkTypes.isLoading ? (
+              <div className="rounded-md border border-input bg-transparent px-3 py-2 text-sm text-muted-foreground">
+                Loading benchmark types…
+              </div>
+            ) : benchmarkTypes.isError ? (
+              <div className="rounded-md border border-destructive/50 bg-transparent px-3 py-2 text-sm text-destructive">
+                {String(benchmarkTypes.error)}
+              </div>
+            ) : !(benchmarkTypes.data ?? []).length ? (
+              <div className="rounded-md border border-input bg-transparent px-3 py-2 text-sm text-muted-foreground">
+                No benchmark types available from the server.
+              </div>
+            ) : (
+              <Select
+                value={benchmarkSelectValue}
+                onValueChange={(v) => {
+                  const meta = benchmarkTypes.data?.find((t) => t.id === v)
+                  setForm({
+                    ...form,
+                    benchmark_type: v,
+                    params: defaultParamsFromFields(meta?.param_fields ?? []),
+                  })
+                }}
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="Select benchmark type" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    <SelectLabel>Benchmarks</SelectLabel>
+                    {legacyBenchmarkType ? (
+                      <SelectItem value={legacyBenchmarkType}>
+                        {legacyBenchmarkType} (legacy)
+                      </SelectItem>
+                    ) : null}
+                    {(benchmarkTypes.data ?? []).map((t) => (
+                      <SelectItem key={t.id} value={t.id}>
+                        {t.label}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            )}
           </Field>
-          <Field label="LLM endpoint" description="Optional. If omitted, pipeline must define its own provider config in params.">
+          {selectedSpec && (selectedSpec.inputs_description || selectedSpec.outputs_description) ? (
+            <div className="flex items-center gap-2 rounded-lg border bg-muted/30 px-3 py-2 text-sm">
+              <span className="font-medium">Benchmark I/O</span>
+              <HintTrigger aria-label="Benchmark inputs and outputs">
+                <div className="space-y-2">
+                  {selectedSpec.inputs_description ? (
+                    <div>
+                      <div className="font-medium">Inputs</div>
+                      <p className="text-xs opacity-90">{selectedSpec.inputs_description}</p>
+                    </div>
+                  ) : null}
+                  {selectedSpec.outputs_description ? (
+                    <div>
+                      <div className="font-medium">Outputs</div>
+                      <p className="text-xs opacity-90">{selectedSpec.outputs_description}</p>
+                    </div>
+                  ) : null}
+                </div>
+              </HintTrigger>
+            </div>
+          ) : null}
+          <Field
+            label="LLM endpoint"
+            description={
+              humanevalNeedsLlm
+                ? 'Required for HumanEval: completions are generated by calling this endpoint during the run.'
+                : 'Optional. If omitted, pipeline must define its own provider config in params (not used by HumanEval).'
+            }
+          >
             <Select
-              value={form.llm_endpoint_id ?? ''}
-              onValueChange={(v) => setForm({ ...form, llm_endpoint_id: v ? (v as UUID) : null })}
+              value={form.llm_endpoint_id ?? NO_LLM_ENDPOINT}
+              onValueChange={(v) =>
+                setForm({
+                  ...form,
+                  llm_endpoint_id: v === NO_LLM_ENDPOINT ? null : (v as UUID),
+                })
+              }
             >
               <SelectTrigger className="w-full">
-                <SelectValue placeholder="Select an endpoint (optional)" />
+                <SelectValue
+                  placeholder={humanevalNeedsLlm ? 'Select an endpoint (required)' : 'Select an endpoint (optional)'}
+                />
               </SelectTrigger>
               <SelectContent>
                 <SelectGroup>
                   <SelectLabel>Endpoints</SelectLabel>
-                  <SelectItem value="">(none)</SelectItem>
+                  <SelectItem value={NO_LLM_ENDPOINT}>(none)</SelectItem>
                   {(endpoints.data ?? []).map((e) => (
                     <SelectItem key={e.id} value={e.id}>
                       {e.name}
@@ -144,12 +272,34 @@ function PipelineDialog({
               </SelectContent>
             </Select>
           </Field>
-          <Field label="Params (JSON)" description="Adapter-specific parameters. Must be a JSON object.">
-            <JsonEditor
-              value={(form.params ?? {}) as Record<string, unknown>}
+          <div className="space-y-2">
+            <div className="flex items-center gap-1.5">
+              <div className="text-sm font-medium">Benchmark parameters</div>
+              <HintTrigger aria-label="About benchmark parameters">
+                Required and optional fields depend on the benchmark type. Uploads are stored on the server path
+                returned by the API (shared with workers when using Docker volumes).
+              </HintTrigger>
+            </div>
+            <BenchmarkParamsForm
+              fields={selectedSpec?.param_fields ?? []}
+              params={(form.params ?? {}) as Record<string, unknown>}
               onChange={(next) => setForm({ ...form, params: next })}
             />
-          </Field>
+          </div>
+          <details className="group rounded-lg border bg-card">
+            <summary className="flex cursor-pointer list-none items-center gap-1.5 px-3 py-2 text-sm font-medium select-none [&::-webkit-details-marker]:hidden">
+              <span className="flex-1">Advanced: full params JSON</span>
+              <HintTrigger aria-label="About advanced JSON">
+                Merges with the fields above (same keys). Use for extra adapter keys not shown in the form.
+              </HintTrigger>
+            </summary>
+            <div className="border-t p-3">
+              <JsonEditor
+                value={(form.params ?? {}) as Record<string, unknown>}
+                onChange={(next) => setForm({ ...form, params: next })}
+              />
+            </div>
+          </details>
         </div>
 
         <DialogFooter>

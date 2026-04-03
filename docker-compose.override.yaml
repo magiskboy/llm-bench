@@ -41,6 +41,19 @@ services:
     depends_on:
       - db
       - redis
+    develop:
+      watch:
+        - action: sync
+          path: ./vtbench
+          target: /app/vtbench
+        - action: sync
+          path: ./pyproject.toml
+          target: /app/pyproject.toml
+        - action: sync
+          path: ./uv.lock
+          target: /app/uv.lock
+        - action: rebuild
+          path: ./Dockerfile.dev
 
   redis:
     image: redis:7-alpine

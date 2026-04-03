@@ -1,5 +1,6 @@
 import { apiFetch } from './http'
 import type {
+  BenchmarkTypeOut,
   LLMEndpointCreate,
   LLMEndpointOut,
   LLMEndpointUpdate,
@@ -8,10 +9,23 @@ import type {
   PipelineRunOut,
   PipelineRunStartOut,
   PipelineUpdate,
+  UploadOut,
   UUID,
 } from './types'
 
 export const vtbenchApi = {
+  benchmarkTypes: {
+    list: () => apiFetch<BenchmarkTypeOut[]>('/api/benchmark-types'),
+  },
+
+  uploads: {
+    post: (file: File) => {
+      const fd = new FormData()
+      fd.append('file', file)
+      return apiFetch<UploadOut>('/api/uploads', { method: 'POST', body: fd })
+    },
+  },
+
   llmEndpoints: {
     list: () => apiFetch<LLMEndpointOut[]>('/api/llm-endpoints'),
     get: (endpointId: UUID) => apiFetch<LLMEndpointOut>(`/api/llm-endpoints/${endpointId}`),

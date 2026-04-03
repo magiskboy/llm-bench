@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -11,6 +12,103 @@ from vtbench.adapters.base import (
     PrimaryMetric,
     RunSummary,
 )
+from vtbench.adapters.openai_chat import chat_completion_text
+from vtbench.benchmarks.human_eval.data import write_jsonl
+from vtbench.benchmarks.human_eval.evaluation import evaluate_functional_correctness
+
+def _extract_completion_code(raw: str) -> str:
+    """Strip markdown fences; keep body the evaluator will append to HumanEval `prompt`."""
+    text = raw.strip()
+    if "```" not in text:
+        return text
+    parts = re.split(r"```", text)
+    for block in parts:
+        b = block.strip()
+        if not b:
+            continue
+        lines = b.split("\n")
+        if lines and lines[0].strip().lower() in {"python", "py"}:
+            b = "\n".join(lines[1:])
+        return b.strip()
+    return text
+
+
+def _read_jsonl_objects(path: Path) -> list[dict]:
+    rows: list[dict] = []
+    with path.open(encoding="utf-8") as fp:
+        for line in fp:
+            line = line.strip()
+            if not line:
+                continue
+            rows.append(json.loads(line))
+    return rows
+
+
+def _write_jsonl(path: Path, rows: list[dict]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", encoding="utf-8") as fp:
+        for r in rows:
+            fp.write(json.dumps(r, ensure_ascii=False) + "\n")
+
+
+def _maybe_migrate_legacy_problem_file(ctx: AdapterContext) -> None:
+    """
+    Older pipelines stored a single HumanEval JSONL as `problem_file` (+ optional `sample_file`).
+    Split into input_file + groundtruth_file under the run workspace so the LLM generation path works.
+    """
+    if ctx.params.get("input_file") and ctx.params.get("groundtruth_file"):
+        return
+    legacy = ctx.params.get("problem_file")
+    if not legacy:
+        return
+    p = Path(legacy)
+    if not p.exists():
+        return
+    rows = _read_jsonl_objects(p)
+    input_rows: list[dict] = []
+    gt_rows: list[dict] = []
+    for r in rows:
+        tid = r.get("task_id")
+        if not tid:
+            raise ValueError("Legacy problem_file: each line must include task_id")
+        for key in ("prompt", "test", "entry_point"):
+            if key not in r:
+                raise ValueError(f"Legacy problem_file: row {tid!r} missing {key!r}")
+        input_rows.append(
+            {"task_id": tid, "prompt": r["prompt"], "entry_point": r["entry_point"]}
+        )
+        gt: dict = {"task_id": tid, "test": r["test"]}
+        if "canonical_solution" in r:
+            gt["canonical_solution"] = r["canonical_solution"]
+        gt_rows.append(gt)
+
+    ws = ctx.workspace_dir
+    inp_path = ws / "humaneval.legacy.input.jsonl"
+    gt_path = ws / "humaneval.legacy.groundtruth.jsonl"
+    _write_jsonl(inp_path, input_rows)
+    _write_jsonl(gt_path, gt_rows)
+    ctx.params["input_file"] = str(inp_path.resolve())
+    ctx.params["groundtruth_file"] = str(gt_path.resolve())
+
+
+def _merge_input_and_groundtruth(input_rows: list[dict], gt_rows: list[dict]) -> dict[str, dict]:
+    """Merge JSONL rows by `task_id`; merged row must contain HumanEval keys for evaluation."""
+    gt_by_id = {r["task_id"]: r for r in gt_rows if "task_id" in r}
+    merged: dict[str, dict] = {}
+    for row in input_rows:
+        tid = row.get("task_id")
+        if not tid:
+            raise ValueError("Each input line must include task_id")
+        if tid not in gt_by_id:
+            raise ValueError(f"No groundtruth row for task_id={tid!r}")
+        m = {**row, **gt_by_id[tid]}
+        for key in ("prompt", "test", "entry_point"):
+            if key not in m:
+                raise ValueError(f"Merged problem {tid!r} missing required key {key!r}")
+        merged[tid] = m
+    if not merged:
+        raise ValueError("input_file has no rows")
+    return merged
 
 
 class HumanEvalAdapter(LLMBenchmarkAdapter):
@@ -18,42 +116,90 @@ class HumanEvalAdapter(LLMBenchmarkAdapter):
 
     def __init__(self, repo_root: Path):
         self.repo_root = repo_root
-        self.humaneval_root = repo_root / "vtbench" / "benchmarks" / "human-eval"
 
     def validate_config(self, ctx: AdapterContext) -> None:
-        sample_file = ctx.params.get("sample_file")
-        problem_file = ctx.params.get("problem_file")
-        if not sample_file:
-            raise ValueError("humaneval requires 'sample_file' in params")
-        if not problem_file:
-            raise ValueError("humaneval requires 'problem_file' in params")
-        if not Path(sample_file).exists():
-            raise ValueError(f"sample_file not found: {sample_file}")
-        if not Path(problem_file).exists():
-            raise ValueError(f"problem_file not found: {problem_file}")
+        if ctx.llm_endpoint is None:
+            raise ValueError("humaneval requires a pipeline LLM endpoint to generate completions")
+
+        _maybe_migrate_legacy_problem_file(ctx)
+
+        inp = ctx.params.get("input_file")
+        gt = ctx.params.get("groundtruth_file")
+        if not inp:
+            raise ValueError(
+                "humaneval requires 'input_file' and 'groundtruth_file' in params (or legacy 'problem_file' "
+                "as a single HumanEval JSONL). Re-save the pipeline in the UI if you upgraded from an old version."
+            )
+        if not gt:
+            raise ValueError(
+                "humaneval requires 'groundtruth_file' in params (JSONL: task_id, test, …). "
+                "Or provide legacy 'problem_file' with full HumanEval rows."
+            )
+        p_in = Path(inp)
+        p_gt = Path(gt)
+        if not p_in.exists():
+            raise ValueError(f"input_file not found: {p_in}")
+        if not p_gt.exists():
+            raise ValueError(f"groundtruth_file not found: {p_gt}")
+
+        input_rows = _read_jsonl_objects(p_in)
+        gt_rows = _read_jsonl_objects(p_gt)
+        _merge_input_and_groundtruth(input_rows, gt_rows)
 
     def generate_predictions(self, ctx: AdapterContext) -> ArtifactRef:
-        # MVP: predictions are pre-generated and passed in params.
-        sample_file = Path(ctx.params["sample_file"]).resolve()
-        return ArtifactRef(name="predictions", path=str(sample_file))
+        ep = ctx.llm_endpoint
+        assert ep is not None
+
+        p_in = Path(ctx.params["input_file"])
+        p_gt = Path(ctx.params["groundtruth_file"])
+        merged_map = _merge_input_and_groundtruth(_read_jsonl_objects(p_in), _read_jsonl_objects(p_gt))
+
+        merged_path = ctx.workspace_dir / "humaneval.merged_problems.jsonl"
+        merged_path.parent.mkdir(parents=True, exist_ok=True)
+        write_jsonl(str(merged_path), merged_map.values())
+
+        ks_raw = ctx.params.get("k", [1])
+        if not isinstance(ks_raw, list) or not ks_raw:
+            ks_raw = [1]
+        k_ints = [int(x) for x in ks_raw]
+        samples_per_task = max(k_ints)
+
+        sample_path = ctx.workspace_dir / "humaneval.samples.jsonl"
+        sample_rows: list[dict] = []
+
+        task_ids = sorted(merged_map.keys())
+        for task_id in task_ids:
+            problem = merged_map[task_id]
+            prompt = str(problem["prompt"])
+            for _ in range(samples_per_task):
+                raw = chat_completion_text(ep, user_message=prompt, params=ctx.params)
+                completion = _extract_completion_code(raw)
+                sample_rows.append({"task_id": task_id, "completion": completion})
+
+        with sample_path.open("w", encoding="utf-8") as fp:
+            for row in sample_rows:
+                fp.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+        ctx.params["_eval_problem_file"] = str(merged_path.resolve())
+        return ArtifactRef(name="predictions", path=str(sample_path.resolve()))
 
     def evaluate_predictions(self, ctx: AdapterContext, predictions: ArtifactRef) -> list[ArtifactRef]:
-        if str(self.humaneval_root) not in sys.path:
-            sys.path.insert(0, str(self.humaneval_root))
-
-        from human_eval.evaluation import evaluate_functional_correctness
-
-        ks = ctx.params.get("k", [1, 10, 100])
+        ks_raw = ctx.params.get("k", [1])
+        if not isinstance(ks_raw, list) or not ks_raw:
+            ks_raw = [1]
+        ks = [int(x) for x in ks_raw]
         n_workers = int(ctx.params.get("n_workers", 4))
         timeout = float(ctx.params.get("timeout", 3.0))
-        problem_file = str(ctx.params["problem_file"])
+        problem_file = ctx.params.get("_eval_problem_file")
+        if not problem_file:
+            raise RuntimeError("humaneval: missing merged problem file (generate_predictions did not run?)")
 
         pass_at_k = evaluate_functional_correctness(
             sample_file=predictions.path,
             k=ks,
             n_workers=n_workers,
             timeout=timeout,
-            problem_file=problem_file,
+            problem_file=str(problem_file),
         )
 
         metrics_path = ctx.workspace_dir / f"{ctx.run_id}.humaneval.metrics.json"
@@ -66,7 +212,7 @@ class HumanEvalAdapter(LLMBenchmarkAdapter):
 
     def aggregate_summary(self, ctx: AdapterContext, eval_artifacts: list[ArtifactRef]) -> RunSummary:
         metrics_artifact = next(x for x in eval_artifacts if x.name == "eval_metrics")
-        data = json.loads(Path(metrics_artifact.path).read_text())
+        data = json.loads(Path(metrics_artifact.path).read_text(encoding="utf-8"))
 
         metrics = []
         for key, value in data.items():

@@ -6,8 +6,10 @@ services:
     environment:
       VTBENCH_DATABASE_URL: postgresql://vtnet:vtnet@db:5432/vtnet
       VTBENCH_REDIS_URL: redis://redis:6379/0
+      VTBENCH_UPLOAD_DIR: /data/vtbench/uploads
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
+      - vtbench_uploads:/data/vtbench/uploads
     ports:
       - 8000:8000
     networks:
@@ -23,8 +25,10 @@ services:
     environment:
       VTBENCH_DATABASE_URL: postgresql://vtnet:vtnet@db:5432/vtnet
       VTBENCH_REDIS_URL: redis://redis:6379/0
+      VTBENCH_UPLOAD_DIR: /data/vtbench/uploads
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
+      - vtbench_uploads:/data/vtbench/uploads
     networks:
       - vtnet
     depends_on:
@@ -57,3 +61,4 @@ networks:
 
 volumes:
   db_data:
+  vtbench_uploads:

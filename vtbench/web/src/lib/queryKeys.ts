@@ -1,6 +1,8 @@
 import type { UUID } from '@/lib/api/types'
 
 export const qk = {
+  benchmarkTypes: () => ['benchmark-types'] as const,
+
   llmEndpoints: () => ['llm-endpoints'] as const,
   llmEndpoint: (id: UUID) => ['llm-endpoints', id] as const,
 

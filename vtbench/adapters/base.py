@@ -65,10 +65,7 @@ class LLMBenchmarkAdapter(ABC):
 
     @abstractmethod
     def generate_predictions(self, ctx: AdapterContext) -> ArtifactRef:
-        """
-        Generate prediction artifact.
-        For MVP this can return a pre-existing file declared by params.
-        """
+        """Produce predictions (e.g. by calling the LLM) and return the artifact to evaluate."""
 
     @abstractmethod
     def evaluate_predictions(self, ctx: AdapterContext, predictions: ArtifactRef) -> list[ArtifactRef]:
