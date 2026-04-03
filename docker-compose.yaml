@@ -4,19 +4,18 @@ services:
       context: .
       dockerfile: Dockerfile
     environment:
-      VTBENCH_DATABASE_URL: postgresql://vtnet:vtnet@db:5432/vtnet
-      VTBENCH_REDIS_URL: redis://redis:6379/0
-      VTBENCH_UPLOAD_DIR: /data/vtbench/uploads
-      VTBENCH_RUNS_DIR: /data/vtbench/runs
+      LMBENCH_DATABASE_URL: sqlite:////data/db.sqlite3
+      LMBENCH_REDIS_URL: redis://redis:6379/0
+      LMBENCH_UPLOAD_DIR: /data/lmbench/uploads
+      LMBENCH_RUNS_DIR: /data/lmbench/runs
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - ./volumes/app/data:/data
     ports:
       - 8000:8000
     networks:
-      - vtnet
+      - lmbench
     depends_on:
-      - db
       - redis
 
   worker:
@@ -24,50 +23,25 @@ services:
       context: .
       dockerfile: Dockerfile
     environment:
-      VTBENCH_DATABASE_URL: postgresql://vtnet:vtnet@db:5432/vtnet
-      VTBENCH_REDIS_URL: redis://redis:6379/0
-      VTBENCH_UPLOAD_DIR: /data/vtbench/uploads
-      VTBENCH_RUNS_DIR: /data/vtbench/runs
+      LMBENCH_DATABASE_URL: sqlite:////data/db.sqlite3
+      LMBENCH_REDIS_URL: redis://redis:6379/0
+      LMBENCH_UPLOAD_DIR: /data/lmbench/uploads
+      LMBENCH_RUNS_DIR: /data/lmbench/runs
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - ./volumes/app/data:/data
     networks:
-      - vtnet
+      - lmbench
     depends_on:
-      - db
       - redis
-    command: ["uv", "run", "rq", "worker", "vtbench", "--url", "redis://redis:6379/0"]
-
-  db:
-    image: postgres:17-alpine
-    volumes:
-      - ./volumes/db/data:/var/lib/postgresql/data
-    environment:
-      POSTGRES_USER: vtnet
-      POSTGRES_PASSWORD: vtnet
-      POSTGRES_DB: vtnet
-    ports:
-      - 5432:5432
-    networks:
-      - vtnet
-
-  rq-dashboard:
-    image: eoranged/rq-dashboard:latest
-    ports:
-    - 9181:9181
-    networks:
-      - vtnet
-    depends_on:
-      - worker
-    environment:
-      - RQ_DASHBOARD_REDIS_URL=redis://redis:6379/0
+    command: ["uv", "run", "rq", "worker", "lmbench", "--url", "redis://redis:6379/0"]
 
   redis:
     image: redis:7-alpine
     ports:
       - 6379:6379
     networks:
-      - vtnet
+      - lmbench
 
 networks:
-  vtnet:
+  lmbench:

@@ -1,0 +1,43 @@
+services:
+  app:
+    image: nguyenkhacthanh/lmbench:latest
+    environment:
+      LMBENCH_DATABASE_URL: sqlite:///data/db.sqlite3
+      LMBENCH_REDIS_URL: redis://redis:6379/0
+      LMBENCH_UPLOAD_DIR: /data/lmbench/uploads
+      LMBENCH_RUNS_DIR: /data/lmbench/runs
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./volumes/app/data:/data
+    ports:
+      - 8000:8000
+    networks:
+      - lmbench
+    depends_on:
+      - redis
+
+  worker:
+    image: nguyenkhacthanh/lmbench:latest
+    environment:
+      LMBENCH_DATABASE_URL: sqlite:///data/db.sqlite3
+      LMBENCH_REDIS_URL: redis://redis:6379/0
+      LMBENCH_UPLOAD_DIR: /data/lmbench/uploads
+      LMBENCH_RUNS_DIR: /data/lmbench/runs
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./volumes/app/data:/data
+    networks:
+      - lmbench
+    depends_on:
+      - redis
+    command: ["uv", "run", "rq", "worker", "lmbench", "--url", "redis://redis:6379/0"]
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - 6379:6379
+    networks:
+      - lmbench
+
+networks:
+  lmbench:

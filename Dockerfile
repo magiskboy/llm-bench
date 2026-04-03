@@ -1,10 +1,10 @@
 FROM node:22.22-trixie-slim AS web-builder
 WORKDIR /app
 COPY vtbench/web/package.json .
-COPY vtbench/web/yarn.lock .
+COPY lmbench/web/yarn.lock .
 RUN corepack enable && corepack prepare yarn@1.22.22 --activate
 RUN yarn install --frozen-lockfile
-COPY vtbench/web/ .
+COPY lmbench/web/ .
 RUN yarn build
 
 FROM python:3.12-slim-trixie
@@ -23,8 +23,8 @@ RUN apt-get update \
 
 RUN uv sync --frozen --no-dev
 
-COPY vtbench/ vtbench/
-RUN rm -rf vtbench/web
-COPY --from=web-builder /app/dist/ vtbench/web/dist/
+COPY lmbench/ lmbench/
+RUN rm -rf lmbench/web
+COPY --from=web-builder /app/dist/ lmbench/web/dist/
 
-CMD ["uv", "run", "uvicorn", "vtbench.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["uv", "run", "uvicorn", "lmbench.main:app", "--host", "0.0.0.0", "--port", "8000"]

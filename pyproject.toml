@@ -5,6 +5,7 @@ description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
+    "aiosqlite>=0.20.0",
     "asyncpg>=0.31.0",
     "fastapi>=0.135.3",
     "fire>=0.7.1",
@@ -15,6 +16,7 @@ dependencies = [
     "python-multipart>=0.0.22",
     "redis>=5.0.0",
     "rq>=2.0.0",
+    "sqlmodel>=0.0.38",
     "swebench>=4.1.0",
     "tqdm>=4.67.3",
     "uvicorn>=0.42.0",

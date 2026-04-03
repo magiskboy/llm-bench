@@ -12,7 +12,7 @@ COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
 
 WORKDIR /app
 
-COPY pyproject.toml uv.lock .
+COPY pyproject.toml uv.lock /app/
 
 ENV PYTHONPATH=/app
 
@@ -22,12 +22,12 @@ RUN apt-get update \
 
 RUN uv sync --frozen
 
-COPY vtbench/ vtbench/
+COPY lmbench/ lmbench/
 
-WORKDIR /app/vtbench/web
+WORKDIR /app/lmbench/web
 RUN yarn install --frozen-lockfile
 WORKDIR /app
 
 EXPOSE 8000 5173
 
-CMD ["sh", "-c", "cd /app/vtbench/web && yarn dev --host 0.0.0.0 --port 5173 & exec uv run uvicorn vtbench.main:app --host 0.0.0.0 --port 8000 --reload --reload-dir /app/vtbench"]
+CMD ["sh", "-c", "cd /app/lmbench/web && yarn dev --host 0.0.0.0 --port 5173 & exec uv run uvicorn lmbench.main:app --host 0.0.0.0 --port 8000 --reload --reload-dir /app/lmbench"]
