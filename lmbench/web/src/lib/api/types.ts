@@ -109,6 +109,16 @@ export type RunSummaryOut = {
   metadata?: Record<string, unknown>
 } & Record<string, unknown>
 
+export type RunProgressOut = {
+  step: string
+  message?: string | null
+  current?: number | null
+  total?: number | null
+  unit?: string | null
+  percent?: number | null
+  detail?: Record<string, unknown>
+}
+
 export type PipelineRunOut = {
   id: UUID
   pipeline_id: UUID
@@ -122,5 +132,7 @@ export type PipelineRunOut = {
   artifacts: RunArtifactOut[] | null
   /** User-supplied key-value labels at start time (for comparing runs). */
   metadata: Record<string, string>
+  /** Latest in-run progress while status is non-terminal; null after completion. */
+  progress?: RunProgressOut | null
 }
 

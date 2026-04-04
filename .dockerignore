@@ -5,3 +5,4 @@ Dockerfile
 docker-compose.override.yaml
 node_modules
 .specstory
+volumes

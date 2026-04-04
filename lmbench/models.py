@@ -155,6 +155,18 @@ class PipelineRunStartIn(BaseModel):
         return out
 
 
+class RunProgressOut(BaseModel):
+    """Normalized snapshot from :class:`~lmbench.adapters.base.RunProgress` (API / DB JSON)."""
+
+    step: str
+    message: str | None = None
+    current: int | None = None
+    total: int | None = None
+    unit: str | None = None
+    percent: float | None = None
+    detail: dict[str, Any] = Field(default_factory=dict)
+
+
 class PipelineRunOut(BaseModel):
     id: UUID
     pipeline_id: UUID
@@ -167,6 +179,7 @@ class PipelineRunOut(BaseModel):
     summary: dict[str, Any] | None = None
     artifacts: list[dict[str, Any]] | None = None
     metadata: dict[str, str] = Field(default_factory=dict)
+    progress: RunProgressOut | None = None
 
     @field_validator("metadata", mode="before")
     @classmethod

@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import json
 import re
-import sys
 from pathlib import Path
 
 from lmbench.adapters.base import (
@@ -10,7 +9,10 @@ from lmbench.adapters.base import (
     ArtifactRef,
     LLMBenchmarkAdapter,
     PrimaryMetric,
+    ProgressTrackingShutdown,
+    RunStep,
     RunSummary,
+    report_progress,
 )
 from lmbench.adapters.openai_chat import chat_completion_text
 from lmbench.benchmarks.human_eval.data import write_jsonl
@@ -131,6 +133,9 @@ class HumanEvalAdapter(LLMBenchmarkAdapter):
     def __init__(self, repo_root: Path):
         self.repo_root = repo_root
 
+    def start_progress_tracking(self, ctx: AdapterContext) -> ProgressTrackingShutdown | None:
+        return None
+
     def validate_config(self, ctx: AdapterContext) -> None:
         if ctx.llm_endpoint is None:
             raise ValueError("humaneval requires a pipeline LLM endpoint to generate completions")
@@ -194,6 +199,8 @@ class HumanEvalAdapter(LLMBenchmarkAdapter):
         elif not suffix.strip():
             suffix = _DEFAULT_COMPLETION_USER_SUFFIX
 
+        total_completions = len(task_ids) * samples_per_task
+        done_completions = 0
         for task_id in task_ids:
             problem = merged_map[task_id]
             prompt = str(problem["prompt"])
@@ -202,6 +209,15 @@ class HumanEvalAdapter(LLMBenchmarkAdapter):
                 raw = chat_completion_text(ep, user_message=user_message, params=ctx.params)
                 completion = _extract_completion_code(raw)
                 sample_rows.append({"task_id": task_id, "completion": completion})
+                done_completions += 1
+                report_progress(
+                    ctx,
+                    RunStep.GENERATE,
+                    message="generating completions",
+                    current=done_completions,
+                    total=total_completions,
+                    unit="completions",
+                )
 
         with sample_path.open("w", encoding="utf-8") as fp:
             for row in sample_rows:
@@ -221,12 +237,30 @@ class HumanEvalAdapter(LLMBenchmarkAdapter):
         if not problem_file:
             raise RuntimeError("humaneval: missing merged problem file (generate_predictions did not run?)")
 
+        _phase_labels = {
+            "submit": "scheduling evaluations",
+            "run": "running test suites",
+            "write": "writing results",
+        }
+
+        def _on_eval_phase(phase: str, cur: int, tot: int) -> None:
+            report_progress(
+                ctx,
+                RunStep.EVALUATE,
+                message=_phase_labels.get(phase, phase),
+                current=cur,
+                total=tot,
+                unit="samples",
+                detail={"phase": phase},
+            )
+
         pass_at_k = evaluate_functional_correctness(
             sample_file=predictions.path,
             k=ks,
             n_workers=n_workers,
             timeout=timeout,
             problem_file=str(problem_file),
+            on_phase_progress=_on_eval_phase if ctx.progress else None,
         )
 
         metrics_path = ctx.workspace_dir / f"{ctx.run_id}.humaneval.metrics.json"

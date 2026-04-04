@@ -1,13 +1,26 @@
 from collections import defaultdict, Counter
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from typing import List, Union
 import itertools
+import json
+from typing import Callable, List, Literal, Union
 
 import numpy as np
 import tqdm
 
-from lmbench.benchmarks.human_eval.data import HUMAN_EVAL, read_problems, stream_jsonl, write_jsonl
+from lmbench.benchmarks.human_eval.data import HUMAN_EVAL, read_problems, stream_jsonl
 from lmbench.benchmarks.human_eval.execution import check_correctness
+
+EvalPhaseProgress = Callable[[Literal["submit", "run", "write"], int, int], None]
+
+
+def _count_jsonl_rows(path: str) -> int:
+    """Match :func:`stream_jsonl` non-empty line semantics."""
+    n = 0
+    with open(path, encoding="utf-8") as fp:
+        for line in fp:
+            if any(not x.isspace() for x in line):
+                n += 1
+    return n
 
 
 def estimate_pass_at_k(
@@ -39,12 +52,17 @@ def evaluate_functional_correctness(
     n_workers: int = 4,
     timeout: float = 3.0,
     problem_file: str = HUMAN_EVAL,
+    on_phase_progress: EvalPhaseProgress | None = None,
 ):
     """
     Evaluates functional correctness of generated samples.
     Writes per-sample details to f"{sample_file}_results.jsonl".
+
+    ``on_phase_progress(phase, current, total)`` — ``phase`` is ``submit`` (queue checks),
+    ``run`` (finished checks), or ``write`` (results jsonl rows).
     """
     problems = read_problems(problem_file)
+    n_expected = _count_jsonl_rows(sample_file)
 
     with ThreadPoolExecutor(max_workers=n_workers) as executor:
         futures = []
@@ -61,13 +79,19 @@ def evaluate_functional_correctness(
             futures.append(future)
             completion_id[task_id] += 1
             n_samples += 1
+            if on_phase_progress is not None:
+                on_phase_progress("submit", n_samples, n_expected)
 
         assert len(completion_id) == len(problems), "Some problems are not attempted."
 
         print("Running test suites...")
+        done_run = 0
         for future in tqdm.tqdm(as_completed(futures), total=len(futures)):
             result = future.result()
             results[result["task_id"]].append((result["completion_id"], result))
+            done_run += 1
+            if on_phase_progress is not None:
+                on_phase_progress("run", done_run, len(futures))
 
     total, correct = [], []
     for result in results.values():
@@ -94,5 +118,11 @@ def evaluate_functional_correctness(
 
     out_file = sample_file + "_results.jsonl"
     print(f"Writing results to {out_file}...")
-    write_jsonl(out_file, tqdm.tqdm(combine_results(), total=n_samples))
+    written = 0
+    with open(out_file, "w", encoding="utf-8") as fout:
+        for sample in tqdm.tqdm(combine_results(), total=n_samples):
+            fout.write(json.dumps(sample, ensure_ascii=False) + "\n")
+            written += 1
+            if on_phase_progress is not None:
+                on_phase_progress("write", written, n_samples)
     return pass_at_k

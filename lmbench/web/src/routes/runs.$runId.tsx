@@ -16,6 +16,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
+import { Progress } from '@/components/ui/progress'
 import { toastError } from '@/lib/notify'
 import { printElementById } from '@/lib/print'
 
@@ -175,6 +176,27 @@ function RunDetailPage() {
                               ))}
                             </dl>
                           </dd>
+                        </div>
+                      ) : null}
+                      {r.progress && !isTerminal(r.status) ? (
+                        <div className="space-y-2 border-t border-border/60 py-3">
+                          <div className="text-xs text-muted-foreground">
+                            <span className="font-semibold uppercase tracking-wide text-foreground">
+                              {r.progress.step}
+                            </span>
+                            {r.progress.message ? (
+                              <span className="block pt-1 text-muted-foreground">{r.progress.message}</span>
+                            ) : null}
+                          </div>
+                          {typeof r.progress.percent === 'number' ? (
+                            <Progress value={Math.min(100, Math.max(0, r.progress.percent))} />
+                          ) : null}
+                          {r.progress.current != null && r.progress.total != null ? (
+                            <p className="text-xs tabular-nums text-muted-foreground">
+                              {r.progress.current} / {r.progress.total}
+                              {r.progress.unit ? ` ${r.progress.unit}` : ''}
+                            </p>
+                          ) : null}
                         </div>
                       ) : null}
                     </dl>

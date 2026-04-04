@@ -88,6 +88,14 @@ def _migrate_sync(sync_conn: Connection) -> None:
             except Exception:
                 pass
 
+    if insp.has_table("pipeline_runs"):
+        run_cols = {c["name"] for c in insp.get_columns("pipeline_runs")}
+        if "progress" not in run_cols:
+            if dialect == "postgresql":
+                sync_conn.execute(text("ALTER TABLE pipeline_runs ADD COLUMN progress JSONB"))
+            else:
+                sync_conn.execute(text("ALTER TABLE pipeline_runs ADD COLUMN progress JSON"))
+
 
 async def init_schema(engine: AsyncEngine) -> None:
     async with engine.begin() as conn:

@@ -23,8 +23,8 @@ RUN apt-get update \
 WORKDIR /app/lmbench/web
 RUN yarn install --frozen-lockfile
 WORKDIR /app
-    
 
+RUN mkdir -p /app/lmbench/web/dist
 RUN uv sync --frozen
 
 COPY lmbench/ lmbench/
@@ -35,5 +35,6 @@ ENV LMBENCH_RUN_MODE=main
 ENV LMBENCH_HOST=0.0.0.0
 ENV LMBENCH_PORT=8000
 ENV LMBENCH_RELOAD=1
+ENV PATH="/app/.venv/bin:$PATH"
 
 CMD ["sh", "-c", "cd /app/lmbench/web && yarn dev --host 0.0.0.0 --port 5173 & exec uv run lmbench run"]

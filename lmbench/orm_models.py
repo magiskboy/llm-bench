@@ -59,6 +59,8 @@ class PipelineRun(SQLModel, table=True):
     error: str | None = Field(default=None, sa_column=Column(Text, nullable=True))
     summary: dict[str, Any] | None = Field(default=None, sa_column=Column(JSON, nullable=True))
     artifacts: list[dict[str, Any]] | None = Field(default=None, sa_column=Column(JSON, nullable=True))
+    # Latest in-run progress snapshot; cleared when the run finishes.
+    progress: dict[str, Any] | None = Field(default=None, sa_column=Column(JSON, nullable=True))
     # "metadata" is reserved on SQLModel/SQLAlchemy; map Python name to DB column "metadata".
     run_metadata: dict[str, str] = Field(
         default_factory=dict,

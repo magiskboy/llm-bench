@@ -10,8 +10,10 @@ from uuid import UUID
 from redis import Redis
 
 from lmbench.adapters import AdapterContext, LLMEndpoint
+from lmbench.adapters.base import RunProgress, run_progress_to_public_dict
 from lmbench.adapters.registry import get_adapter
 from lmbench.repo import get_run_with_pipeline, get_llm_endpoint, set_run_finished, set_run_running
+from lmbench.run_progress_sync import ThrottledRunProgressWriter
 from lmbench.settings import settings
 from lmbench.utils import close_db, get_session_maker, init_db
 
@@ -74,17 +76,26 @@ async def _run_pipeline(run_id: str) -> dict[str, Any]:
             workspace_dir = _runs_root() / run_id
             workspace_dir.mkdir(parents=True, exist_ok=True)
 
+            progress_writer = ThrottledRunProgressWriter(run_uuid)
+
+            def _on_adapter_progress(p: RunProgress) -> None:
+                progress_writer.push(run_progress_to_public_dict(p))
+
             ctx = AdapterContext(
                 run_id=run_id,
                 workspace_dir=workspace_dir,
                 params=params,
                 llm_endpoint=llm_endpoint,
+                progress=_on_adapter_progress,
             )
 
             adapter = get_adapter(benchmark_type, repo_root=_repo_root())
             await _publish_event(run_id, {"type": "status", "status": "evaluating", "benchmark_type": benchmark_type})
 
-            summary = adapter.run(ctx)
+            try:
+                summary = adapter.run(ctx)
+            finally:
+                progress_writer.flush()
             summary_dict = {
                 "benchmark_type": summary.benchmark_type,
                 "primary_metrics": [

@@ -4,8 +4,12 @@ from lmbench.adapters.base import (
     LLMEndpoint,
     LLMBenchmarkAdapter,
     PrimaryMetric,
+    ProgressCallback,
+    ProgressTrackingShutdown,
+    RunProgress,
     RunSummary,
     RunStep,
+    report_progress,
 )
 from lmbench.adapters.humaneval_adapter import HumanEvalAdapter
 from lmbench.adapters.livebench_adapter import LiveBenchAdapter
@@ -18,8 +22,12 @@ __all__ = [
     "LLMEndpoint",
     "LLMBenchmarkAdapter",
     "PrimaryMetric",
+    "ProgressCallback",
+    "ProgressTrackingShutdown",
+    "RunProgress",
     "RunSummary",
     "RunStep",
+    "report_progress",
     "HumanEvalAdapter",
     "LiveBenchAdapter",
     "SWEBenchAdapter",

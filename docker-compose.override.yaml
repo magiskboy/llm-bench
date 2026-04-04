@@ -11,6 +11,9 @@ services:
       LMBENCH_PORT: 8000
       LMBENCH_RELOAD: "1"
       LMBENCH_REDIS_URL: redis://redis:6379/0
+      LMBENCH_UPLOAD_DIR: /data/lmbench/uploads
+      LMBENCH_RUNS_DIR: /data/lmbench/runs
+      LMBENCH_DATABASE_URL: sqlite:////data/db.sqlite3
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - ./volumes/app/data:/data
@@ -36,6 +39,9 @@ services:
     environment:
       LMBENCH_RUN_MODE: worker
       LMBENCH_REDIS_URL: redis://redis:6379/0
+      LMBENCH_UPLOAD_DIR: /data/lmbench/uploads
+      LMBENCH_RUNS_DIR: /data/lmbench/runs
+      LMBENCH_DATABASE_URL: sqlite:////data/db.sqlite3
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - ./volumes/app/data:/data
@@ -54,8 +60,3 @@ services:
           target: /app/uv.lock
         - action: rebuild
           path: ./Dockerfile.dev
-
-  redis:
-    image: redis:7-alpine
-    ports:
-      - "6379:6379"

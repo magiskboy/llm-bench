@@ -55,6 +55,7 @@ def _run_to_dict(r: PipelineRun) -> dict[str, Any]:
         "summary": r.summary,
         "artifacts": r.artifacts,
         "metadata": r.run_metadata or {},
+        "progress": r.progress,
     }
 
 
@@ -286,6 +287,7 @@ async def set_run_finished(
     run.summary = summary
     run.artifacts = artifacts
     run.error = error
+    run.progress = None
     await session.commit()
     await session.refresh(run)
     return _run_to_dict(run)

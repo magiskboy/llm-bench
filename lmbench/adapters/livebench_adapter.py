@@ -10,6 +10,7 @@ from lmbench.adapters.base import (
     ArtifactRef,
     LLMBenchmarkAdapter,
     PrimaryMetric,
+    ProgressTrackingShutdown,
     RunSummary,
 )
 
@@ -59,6 +60,9 @@ class LiveBenchAdapter(LLMBenchmarkAdapter):
 
     def __init__(self, repo_root: Path):
         self.repo_root = repo_root
+
+    def start_progress_tracking(self, ctx: AdapterContext) -> ProgressTrackingShutdown | None:
+        return None
 
     def _model_identity(self, ctx: AdapterContext) -> tuple[str, str]:
         if ctx.llm_endpoint is None:

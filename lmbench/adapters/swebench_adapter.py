@@ -10,6 +10,7 @@ from lmbench.adapters.base import (
     ArtifactRef,
     LLMBenchmarkAdapter,
     PrimaryMetric,
+    ProgressTrackingShutdown,
     RunSummary,
 )
 from lmbench.adapters.openai_chat import chat_completion_text
@@ -82,6 +83,9 @@ class SWEBenchAdapter(LLMBenchmarkAdapter):
 
     def __init__(self, repo_root: Path):
         self.repo_root = repo_root
+
+    def start_progress_tracking(self, ctx: AdapterContext) -> ProgressTrackingShutdown | None:
+        return None
 
     def validate_config(self, ctx: AdapterContext) -> None:
         generate_with_llm = _to_bool(ctx.params.get("generate_predictions_with_llm", False))
