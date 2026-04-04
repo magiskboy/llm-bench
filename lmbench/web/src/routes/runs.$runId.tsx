@@ -17,6 +17,7 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 import { Progress } from '@/components/ui/progress'
+import type { RunProgressOut } from '@/lib/api/types'
 import { toastError } from '@/lib/notify'
 import { printElementById } from '@/lib/print'
 
@@ -43,6 +44,26 @@ function formatRunDuration(
   const m = Math.floor(s / 60)
   const rs = s % 60
   return rs ? `${m}m ${rs}s` : `${m}m`
+}
+
+function RunProgressNearStatus({ progress: p }: { progress: RunProgressOut }) {
+  const pct =
+    typeof p.percent === 'number'
+      ? Math.min(100, Math.max(0, p.percent))
+      : null
+  const label = (p.message ?? p.step.replace(/_/g, ' ')).trim() || p.step
+  const bits: string[] = [label]
+  if (pct != null) bits.push(`${Math.round(pct)}%`)
+  if (p.current != null && p.total != null) {
+    bits.push(`${p.current}/${p.total}${p.unit ? ` ${p.unit}` : ''}`)
+  }
+
+  return (
+    <div className="mt-2 w-full min-w-0 space-y-1" aria-label="Run progress">
+      {pct != null ? <Progress value={pct} className="h-1" /> : null}
+      <p className="truncate text-xs text-muted-foreground">{bits.join(' · ')}</p>
+    </div>
+  )
 }
 
 export const Route = createFileRoute('/runs/$runId')({
@@ -133,10 +154,13 @@ function RunDetailPage() {
                       Execution
                     </h3>
                     <dl className="mt-4 space-y-0 divide-y divide-border/60">
-                      <div className="flex items-baseline justify-between gap-3 py-2.5 first:pt-0">
-                        <dt className="shrink-0 text-xs text-muted-foreground">Status</dt>
-                        <dd className="min-w-0 text-right text-sm tabular-nums text-foreground">
+                      <div className="flex flex-col gap-1 py-2.5 first:pt-0 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+                        <dt className="shrink-0 text-xs text-muted-foreground sm:pt-1">Status</dt>
+                        <dd className="min-w-0 flex-1 text-sm text-foreground sm:flex sm:flex-col sm:items-end">
                           <RunStatusBadge status={r.status} />
+                          {r.progress && !isTerminal(r.status) ? (
+                            <RunProgressNearStatus progress={r.progress} />
+                          ) : null}
                         </dd>
                       </div>
                       <div className="flex items-baseline justify-between gap-3 py-2.5">
@@ -176,27 +200,6 @@ function RunDetailPage() {
                               ))}
                             </dl>
                           </dd>
-                        </div>
-                      ) : null}
-                      {r.progress && !isTerminal(r.status) ? (
-                        <div className="space-y-2 border-t border-border/60 py-3">
-                          <div className="text-xs text-muted-foreground">
-                            <span className="font-semibold uppercase tracking-wide text-foreground">
-                              {r.progress.step}
-                            </span>
-                            {r.progress.message ? (
-                              <span className="block pt-1 text-muted-foreground">{r.progress.message}</span>
-                            ) : null}
-                          </div>
-                          {typeof r.progress.percent === 'number' ? (
-                            <Progress value={Math.min(100, Math.max(0, r.progress.percent))} />
-                          ) : null}
-                          {r.progress.current != null && r.progress.total != null ? (
-                            <p className="text-xs tabular-nums text-muted-foreground">
-                              {r.progress.current} / {r.progress.total}
-                              {r.progress.unit ? ` ${r.progress.unit}` : ''}
-                            </p>
-                          ) : null}
                         </div>
                       ) : null}
                     </dl>

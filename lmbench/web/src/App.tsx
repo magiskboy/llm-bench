@@ -13,7 +13,9 @@ function App() {
       <QueryClientProvider client={queryClient}>
         <TooltipProvider delayDuration={200}>
           <RouterProvider router={router} />
-          <TanStackRouterDevtools router={router} />
+          {import.meta.env.DEV ? (
+            <TanStackRouterDevtools router={router} />
+          ) : null}
         </TooltipProvider>
       </QueryClientProvider>
     </>

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import glob
 import json
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -11,7 +12,9 @@ from lmbench.adapters.base import (
     LLMBenchmarkAdapter,
     PrimaryMetric,
     ProgressTrackingShutdown,
+    RunStep,
     RunSummary,
+    report_progress,
 )
 
 from livebench.common import (
@@ -55,14 +58,78 @@ def _subset_release_set(release_option: str) -> set[str]:
     return {r for r in LIVE_BENCH_RELEASES if r <= release_option}
 
 
+def _count_nonempty_jsonl_lines(path: Path) -> int:
+    """Aligned with LiveBench / HumanEval “non-empty line” semantics."""
+    if not path.is_file():
+        return 0
+    n = 0
+    with path.open("r", encoding="utf-8") as fp:
+        for line in fp:
+            if any(not x.isspace() for x in line):
+                n += 1
+    return n
+
+
 class LiveBenchAdapter(LLMBenchmarkAdapter):
     benchmark_type = "livebench"
 
     def __init__(self, repo_root: Path):
         self.repo_root = repo_root
+        self._progress_poll_lock = threading.Lock()
+        self._progress_poll_spec: dict[str, Any] | None = None
 
     def start_progress_tracking(self, ctx: AdapterContext) -> ProgressTrackingShutdown | None:
-        return None
+        if ctx.progress is None:
+            return None
+
+        stop = threading.Event()
+
+        def _poll_loop() -> None:
+            while not stop.wait(0.25):
+                with self._progress_poll_lock:
+                    spec = self._progress_poll_spec
+                if not spec or not spec.get("active"):
+                    continue
+                paths = [Path(p) for p in spec.get("paths", [])]
+                line_sum = sum(_count_nonempty_jsonl_lines(p) for p in paths)
+                total = spec.get("total")
+                step = spec.get("step")
+                if step is None or not isinstance(step, RunStep):
+                    continue
+                message = spec.get("message") or ""
+                unit = spec.get("unit") or "questions"
+                detail = dict(spec.get("detail") or {})
+                if total is None:
+                    report_progress(
+                        ctx,
+                        step,
+                        message=message,
+                        current=line_sum,
+                        total=None,
+                        unit=unit,
+                        detail=detail,
+                    )
+                else:
+                    t_int = int(total)
+                    cur = min(line_sum, t_int)
+                    report_progress(
+                        ctx,
+                        step,
+                        message=message,
+                        current=cur,
+                        total=t_int,
+                        unit=unit,
+                        detail=detail,
+                    )
+
+        thread = threading.Thread(target=_poll_loop, name="lmbench-livebench-progress", daemon=True)
+        thread.start()
+
+        def _shutdown() -> None:
+            stop.set()
+            thread.join(timeout=3.0)
+
+        return _shutdown
 
     def _model_identity(self, ctx: AdapterContext) -> tuple[str, str]:
         if ctx.llm_endpoint is None:
@@ -219,23 +286,52 @@ class LiveBenchAdapter(LLMBenchmarkAdapter):
         if ctx.llm_endpoint.api_key:
             api_dict["api_key"] = ctx.llm_endpoint.api_key
 
-        run_questions(
-            parallel=int(ctx.params.get("parallel_requests", 1)),
-            questions=questions,
-            model_config=model_config,
-            num_choices=int(ctx.params.get("num_choices", 1)),
-            max_tokens=int(ctx.params.get("max_tokens", 4096)),
-            answer_file=None,
-            stream=_to_bool(ctx.params.get("stream"), False),
-            force_temperature=(
-                float(ctx.params["force_temperature"])
-                if ctx.params.get("force_temperature") is not None
-                else None
-            ),
-            model_provider_override=ctx.params.get("model_provider_override"),
-            model_display_name_override=model_display_name,
-            api_dict=api_dict,
-        )
+        answer_paths = sorted({str(Path(q["answer_file"])) for q in questions})
+        total_q = len(questions)
+        with self._progress_poll_lock:
+            self._progress_poll_spec = {
+                "active": True,
+                "step": RunStep.GENERATE,
+                "total": total_q,
+                "paths": answer_paths,
+                "message": "LiveBench: generating model answers",
+                "unit": "questions",
+                "detail": {"benchmark": "livebench", "phase": "generate"},
+            }
+        generate_ok = False
+        try:
+            run_questions(
+                parallel=int(ctx.params.get("parallel_requests", 1)),
+                questions=questions,
+                model_config=model_config,
+                num_choices=int(ctx.params.get("num_choices", 1)),
+                max_tokens=int(ctx.params.get("max_tokens", 4096)),
+                answer_file=None,
+                stream=_to_bool(ctx.params.get("stream"), False),
+                force_temperature=(
+                    float(ctx.params["force_temperature"])
+                    if ctx.params.get("force_temperature") is not None
+                    else None
+                ),
+                model_provider_override=ctx.params.get("model_provider_override"),
+                model_display_name_override=model_display_name,
+                api_dict=api_dict,
+            )
+            generate_ok = True
+        finally:
+            with self._progress_poll_lock:
+                if self._progress_poll_spec is not None:
+                    self._progress_poll_spec["active"] = False
+        if generate_ok:
+            report_progress(
+                ctx,
+                RunStep.GENERATE,
+                message="LiveBench: model answers complete",
+                current=total_q,
+                total=total_q,
+                unit="questions",
+                detail={"benchmark": "livebench", "phase": "generate"},
+            )
 
         answer_files = sorted({q["answer_file"] for q in questions})
         manifest_path = ctx.workspace_dir / "livebench.answers.manifest.json"
@@ -274,19 +370,48 @@ class LiveBenchAdapter(LLMBenchmarkAdapter):
                     merged_answers[str(qid)] = obj
         all_model_answers: dict[str, dict[str, Any]] = {model_display_name: merged_answers}
 
-        gen_judgments(
-            parallel=int(ctx.params.get("parallel_grading", 1)),
-            questions=questions,
-            output_file=None,
-            model_answers=all_model_answers,
-            model_list=[model_display_name],
-            remove_existing_file=_to_bool(ctx.params.get("remove_existing_judgment_file"), False),
-            bench_name=str(ctx.params.get("bench_name", "live_bench")),
-            debug=_to_bool(ctx.params.get("debug"), False),
-            ignore_missing_answers=_to_bool(ctx.params.get("ignore_missing_answers"), False),
-            resume=_to_bool(ctx.params.get("resume_grading", False) or ctx.params.get("resume", False)),
-            only_incorrect=_to_bool(ctx.params.get("only_incorrect"), False),
-        )
+        judgment_paths = sorted({str(Path(q["_output_file"])) for q in questions})
+        total_j = len(questions)
+        with self._progress_poll_lock:
+            self._progress_poll_spec = {
+                "active": True,
+                "step": RunStep.EVALUATE,
+                "total": total_j,
+                "paths": judgment_paths,
+                "message": "LiveBench: ground-truth judging",
+                "unit": "questions",
+                "detail": {"benchmark": "livebench", "phase": "evaluate"},
+            }
+        evaluate_ok = False
+        try:
+            gen_judgments(
+                parallel=int(ctx.params.get("parallel_grading", 1)),
+                questions=questions,
+                output_file=None,
+                model_answers=all_model_answers,
+                model_list=[model_display_name],
+                remove_existing_file=_to_bool(ctx.params.get("remove_existing_judgment_file"), False),
+                bench_name=str(ctx.params.get("bench_name", "live_bench")),
+                debug=_to_bool(ctx.params.get("debug"), False),
+                ignore_missing_answers=_to_bool(ctx.params.get("ignore_missing_answers"), False),
+                resume=_to_bool(ctx.params.get("resume_grading", False) or ctx.params.get("resume", False)),
+                only_incorrect=_to_bool(ctx.params.get("only_incorrect"), False),
+            )
+            evaluate_ok = True
+        finally:
+            with self._progress_poll_lock:
+                if self._progress_poll_spec is not None:
+                    self._progress_poll_spec["active"] = False
+        if evaluate_ok:
+            report_progress(
+                ctx,
+                RunStep.EVALUATE,
+                message="LiveBench: judging complete",
+                current=total_j,
+                total=total_j,
+                unit="questions",
+                detail={"benchmark": "livebench", "phase": "evaluate"},
+            )
 
         judgment_files = sorted({q["_output_file"] for q in questions})
         manifest_path = ctx.workspace_dir / "livebench.judgments.manifest.json"
