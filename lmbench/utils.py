@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker, create_async
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from lmbench.database import async_database_url, init_schema, register_sqlite_pragma
-from lmbench.settings import settings
+from lmbench.settings import ensure_lmbench_directories, settings
 
 _engine: AsyncEngine | None = None
 _async_session_maker: async_sessionmaker[AsyncSession] | None = None
@@ -16,6 +16,11 @@ async def init_db() -> None:
     global _engine, _async_session_maker
     if _engine is not None:
         return
+    ensure_lmbench_directories(
+        database_url=settings.database_url,
+        runs_dir=settings.runs_dir,
+        upload_dir=settings.upload_dir,
+    )
     url = async_database_url(settings.database_url)
     connect_args = {"check_same_thread": False} if "sqlite" in url.partition("://")[0].lower() else {}
     _engine = create_async_engine(url, echo=False, connect_args=connect_args)
