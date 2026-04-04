@@ -20,13 +20,14 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends docker-cli docker.io ca-certificates git \
     && rm -rf /var/lib/apt/lists/*
 
-RUN uv sync --frozen
-
-COPY lmbench/ lmbench/
-
 WORKDIR /app/lmbench/web
 RUN yarn install --frozen-lockfile
 WORKDIR /app
+    
+
+RUN uv sync --frozen
+
+COPY lmbench/ lmbench/
 
 EXPOSE 8000 5173
 

@@ -20,11 +20,11 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends docker-cli docker.io ca-certificates git \
     && rm -rf /var/lib/apt/lists/*
 
-RUN uv sync --frozen --no-dev
-
 COPY lmbench/ lmbench/
 RUN rm -rf lmbench/web
-COPY --from=web-builder /app/dist/ lmbench/web/dist/
+COPY --from=web-builder /app/dist/ /app/lmbench/web/dist/
+
+RUN uv sync --frozen --no-dev
 
 ENV LMBENCH_RUN_MODE=main
 ENV LMBENCH_HOST=0.0.0.0
