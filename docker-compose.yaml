@@ -4,6 +4,9 @@ services:
       context: .
       dockerfile: Dockerfile
     environment:
+      LMBENCH_RUN_MODE: main
+      LMBENCH_HOST: 0.0.0.0
+      LMBENCH_PORT: 8000
       LMBENCH_DATABASE_URL: sqlite:////data/db.sqlite3
       LMBENCH_REDIS_URL: redis://redis:6379/0
       LMBENCH_UPLOAD_DIR: /data/lmbench/uploads
@@ -23,6 +26,7 @@ services:
       context: .
       dockerfile: Dockerfile
     environment:
+      LMBENCH_RUN_MODE: worker
       LMBENCH_DATABASE_URL: sqlite:////data/db.sqlite3
       LMBENCH_REDIS_URL: redis://redis:6379/0
       LMBENCH_UPLOAD_DIR: /data/lmbench/uploads
@@ -35,7 +39,6 @@ services:
       - lmbench
     depends_on:
       - redis
-    command: ["uv", "run", "rq", "worker", "lmbench", "--url", "redis://redis:6379/0"]
 
   redis:
     image: redis:7-alpine

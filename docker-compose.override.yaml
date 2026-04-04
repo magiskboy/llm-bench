@@ -6,6 +6,10 @@ services:
       - "5173:5173"
     environment:
       CHOKIDAR_USEPOLLING: "true"
+      LMBENCH_RUN_MODE: main
+      LMBENCH_HOST: 0.0.0.0
+      LMBENCH_PORT: 8000
+      LMBENCH_RELOAD: "1"
       LMBENCH_REDIS_URL: redis://redis:6379/0
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
@@ -28,8 +32,9 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.dev
-    command: ["uv", "run", "rq", "worker", "lmbench", "--url", "redis://redis:6379/0"]
+    command: ["uv", "run", "lmbench", "run"]
     environment:
+      LMBENCH_RUN_MODE: worker
       LMBENCH_REDIS_URL: redis://redis:6379/0
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock

@@ -12,7 +12,7 @@ COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
 
 WORKDIR /app
 
-COPY pyproject.toml uv.lock /app/
+COPY pyproject.toml uv.lock README.md /app/
 
 ENV PYTHONPATH=/app
 
@@ -30,4 +30,9 @@ WORKDIR /app
 
 EXPOSE 8000 5173
 
-CMD ["sh", "-c", "cd /app/lmbench/web && yarn dev --host 0.0.0.0 --port 5173 & exec uv run uvicorn lmbench.main:app --host 0.0.0.0 --port 8000 --reload --reload-dir /app/lmbench"]
+ENV LMBENCH_RUN_MODE=main
+ENV LMBENCH_HOST=0.0.0.0
+ENV LMBENCH_PORT=8000
+ENV LMBENCH_RELOAD=1
+
+CMD ["sh", "-c", "cd /app/lmbench/web && yarn dev --host 0.0.0.0 --port 5173 & exec uv run lmbench run"]

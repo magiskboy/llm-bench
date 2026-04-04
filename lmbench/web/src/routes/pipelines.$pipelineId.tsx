@@ -127,7 +127,7 @@ function PipelineDetailPage() {
               variant="outline"
               disabled={selectedRunIds.size < 2 || hasNonSucceededSelected}
               onClick={() =>
-                void navigate({//@ts-expect-error IDE can desync route-path typing before typegen refresh.
+                void navigate({//@ts-ignore
                   to: '/pipelines/$pipelineId/compare', //@ts-ignore
                   params: { pipelineId }, //@ts-ignore
                   search: { runs: [...selectedRunIds].join(',') }, 

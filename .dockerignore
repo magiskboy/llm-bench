@@ -1,5 +1,4 @@
 .git
-README.md
 .venv
 # Do not ignore `vtbench/benchmarks` — HumanEval/SWE assets must be in the image.
 docker-compose.yaml
