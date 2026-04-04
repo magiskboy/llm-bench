@@ -30,17 +30,19 @@ lmbench --help
 lmbench run --help
 ```
 
+**`--mode single`:** starts the HTTP app in the main process and a **separate `multiprocessing.Process`** that consumes run ids from a shared `multiprocessing.Queue` and calls `run_pipeline_job` (no Redis/RQ for the job queue). Set `LMBENCH_DATABASE_URL` as usual. Uvicorn **reload is disabled** in this mode.
+
 ## Run LMBench (users — pre-built image)
 
-Use [`docker-compose.local.yaml`](docker-compose.local.yaml) to run the published **Docker image** (`nguyenkhacthanh/lmbench:latest`) with **app**, **worker**, and **Redis**. Data is persisted under `./volumes/app/data` on the host.
+Use [`docker-compose.prod.yaml`](docker-compose.prod.yaml) to run the published **Docker image** (`nguyenkhacthanh/lmbench:latest`) with **app**, **worker**, and **Redis**. Data is persisted under `./volumes/app/data` on the host.
 
 **Requirements:** Docker and Docker Compose v2.
 
 From the repository root:
 
 ```bash
-docker compose -f docker-compose.local.yaml pull
-docker compose -f docker-compose.local.yaml up -d
+docker compose -f docker-compose.prod.yaml pull
+docker compose -f docker-compose.prod.yaml up -d
 ```
 
 Then open [http://localhost:8000](http://localhost:8000)

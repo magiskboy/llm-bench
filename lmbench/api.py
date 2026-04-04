@@ -27,8 +27,8 @@ from lmbench.models import (
     PipelineUpdate,
     UploadOut,
 )
+from lmbench.queue_adapter import get_queue_adapter
 from lmbench.settings import settings
-from lmbench.queue import get_queue
 from lmbench.repo import (
     create_llm_endpoint,
     create_pipeline,
@@ -432,17 +432,11 @@ async def start_pipeline_run_api(
         metadata=body.metadata,
     )
 
-    q = get_queue("lmbench")
-    job = q.enqueue(
-        "lmbench.worker.run_pipeline_job",
-        run_id=str(run_id),
-        job_timeout=60 * 60,
-        result_ttl=60 * 60,
-        failure_ttl=24 * 60 * 60,
-    )
+    adapter = get_queue_adapter()
+    job_id = adapter.enqueue_run(str(run_id))
 
-    await set_run_enqueued(session, run_id, rq_job_id=str(job.id))
-    return {"run_id": run_id, "rq_job_id": str(job.id)}
+    await set_run_enqueued(session, run_id, rq_job_id=job_id)
+    return {"run_id": run_id, "rq_job_id": job_id}
 
 
 @router.get("/runs", response_model=list[PipelineRunOut])

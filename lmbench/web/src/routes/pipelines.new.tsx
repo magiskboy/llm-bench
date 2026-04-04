@@ -56,13 +56,17 @@ function NewPipelinePage() {
       </div>
 
       <div className="rounded-xl border bg-card p-6">
-        <PipelineForm
-          prefillFromPipeline={prefill}
-          onCancel={() => void navigate({ to: '/pipelines' })}
-          onSaved={(p) =>
-            void navigate({ to: '/pipelines/$pipelineId', params: { pipelineId: p.id } })
-          }
-        />
+        {cloneId && cloneSource.isLoading ? (
+          <p className="text-sm text-muted-foreground">Loading pipeline to copy…</p>
+        ) : (
+          <PipelineForm
+            prefillFromPipeline={prefill}
+            onCancel={() => void navigate({ to: '/pipelines' })}
+            onSaved={(p) =>
+              void navigate({ to: '/pipelines/$pipelineId', params: { pipelineId: p.id } })
+            }
+          />
+        )}
       </div>
     </div>
   )

@@ -82,9 +82,13 @@ export function PipelineForm({
     enabled: Boolean(form.llm_endpoint_id),
   })
 
+  /** Avoid re-seeding "new pipeline" defaults on every benchmarkTypes refetch (wipes endpoint/model). */
+  const newPipelineDefaultsSeededRef = React.useRef(false)
+
   React.useEffect(() => {
     const list = benchmarkTypes.data
     if (initial) {
+      newPipelineDefaultsSeededRef.current = true
       const bench = initial.benchmark_type ?? (list?.length ? list[0].id : '')
       setForm({
         name: initial.name ?? '',
@@ -94,6 +98,7 @@ export function PipelineForm({
         params: initial.params ?? {},
       })
     } else if (prefillFromPipeline) {
+      newPipelineDefaultsSeededRef.current = true
       setForm({
         name: `Copy of ${prefillFromPipeline.name}`,
         benchmark_type: prefillFromPipeline.benchmark_type,
@@ -102,8 +107,11 @@ export function PipelineForm({
         params: prefillFromPipeline.params ?? {},
       })
     } else {
-      const bench = list?.length ? list[0].id : ''
-      const meta = list?.find((t) => t.id === bench)
+      if (!list?.length) return
+      if (newPipelineDefaultsSeededRef.current) return
+      newPipelineDefaultsSeededRef.current = true
+      const bench = list[0].id
+      const meta = list.find((t) => t.id === bench)
       const defaults = defaultParamsFromFields(meta?.param_fields ?? [])
       setForm({
         name: '',
@@ -283,71 +291,159 @@ export function PipelineForm({
             </Select>
           )}
         </Field>
-        <Field
-          label="LLM endpoint"
-          description={
-            form.benchmark_type === 'swebench'
-              ? 'Required when “Generate predictions with pipeline LLM” is enabled; otherwise optional for eval-only runs (gold / predictions file).'
-              : needsLlmEndpoint
-                ? 'Required: benchmark calls this OpenAI-compatible endpoint during the run.'
-                : 'Optional for benchmarks that do not invoke an LLM.'
-          }
-        >
-          <Select
-            value={form.llm_endpoint_id ?? NO_LLM_ENDPOINT}
-            onValueChange={(v) =>
-              setForm({
-                ...form,
-                llm_endpoint_id: v === NO_LLM_ENDPOINT ? null : (v as UUID),
-              })
-            }
-            disabled={locked}
-          >
-            <SelectTrigger className="w-full min-w-0">
-              <SelectValue
-                placeholder={needsLlmEndpoint ? 'Select an endpoint (required)' : 'Select an endpoint (optional)'}
-              />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                <SelectLabel>Endpoints</SelectLabel>
-                <SelectItem value={NO_LLM_ENDPOINT}>(none)</SelectItem>
-                {(endpoints.data ?? []).map((e) => (
-                  <SelectItem key={e.id} value={e.id}>
-                    {e.name}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-        </Field>
-        <Field
-          label="Inference model"
-          description={
-            needsLlmEndpoint
-              ? 'OpenAI-compatible chat `model` id. Suggestions load from GET {base_url}/models when an endpoint is selected.'
-              : 'Set when this pipeline calls an LLM (e.g. enable SWE-bench “Generate predictions with pipeline LLM”).'
-          }
-        >
-          <Input
-            className="w-full"
-            list="pipeline-inference-model-datalist"
-            value={form.model ?? ''}
-            onChange={(e) => setForm({ ...form, model: e.target.value || null })}
-            disabled={locked}
-            placeholder="e.g. gpt-4o-mini"
-          />
-          <datalist id="pipeline-inference-model-datalist">
-            {(endpointModels.data?.data ?? []).map((m) => (
-              <option key={m.id} value={m.id} />
-            ))}
-          </datalist>
-          {form.llm_endpoint_id && endpointModels.isError ? (
-            <p className="mt-1 text-xs text-muted-foreground">
-              Could not load model list from the endpoint; enter a model id manually. ({String(endpointModels.error)})
+        {needsLlmEndpoint ? (
+          <div className="space-y-4 rounded-lg border border-primary/20 bg-primary/5 p-4 dark:bg-primary/10">
+            <p className="text-sm font-medium text-foreground">LLM for this benchmark</p>
+            <p className="text-xs text-muted-foreground">
+              HumanEval, LiveBench, and some SWE-bench runs need an endpoint and a chat <code className="rounded bg-muted px-1">model</code> id.
             </p>
-          ) : null}
-        </Field>
+            <Field
+              label="LLM endpoint"
+              description="OpenAI-compatible base URL configured under LLM endpoints."
+            >
+              <Select
+                value={form.llm_endpoint_id ?? NO_LLM_ENDPOINT}
+                onValueChange={(v) =>
+                  setForm({
+                    ...form,
+                    llm_endpoint_id: v === NO_LLM_ENDPOINT ? null : (v as UUID),
+                    model: v === NO_LLM_ENDPOINT ? null : form.model,
+                  })
+                }
+                disabled={locked}
+              >
+                <SelectTrigger className="w-full min-w-0">
+                  <SelectValue placeholder="Select an endpoint (required)" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    <SelectLabel>Endpoints</SelectLabel>
+                    <SelectItem value={NO_LLM_ENDPOINT}>(none)</SelectItem>
+                    {(endpoints.data ?? []).map((e) => (
+                      <SelectItem key={e.id} value={e.id}>
+                        {e.name}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </Field>
+            <Field
+              label="Inference model"
+              description="Pick from the list when available, or type an id (must match the provider)."
+              error={
+                form.llm_endpoint_id && !form.model?.trim()
+                  ? 'Required after choosing an endpoint.'
+                  : null
+              }
+            >
+              {form.llm_endpoint_id && endpointModels.isFetching ? (
+                <p className="text-sm text-muted-foreground">Loading models from endpoint…</p>
+              ) : null}
+              {(endpointModels.data?.data ?? []).length > 0 ? (
+                <select
+                  className="mb-2 flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm ring-offset-background focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                  aria-label="Choose model from endpoint catalog"
+                  value={(endpointModels.data?.data ?? []).some((m) => m.id === form.model) ? (form.model as string) : ''}
+                  onChange={(e) => {
+                    const v = e.target.value
+                    setForm({ ...form, model: v.trim() ? v : null })
+                  }}
+                  disabled={locked || !form.llm_endpoint_id}
+                >
+                  <option value="">— Select model —</option>
+                  {(endpointModels.data?.data ?? []).map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.id}
+                    </option>
+                  ))}
+                </select>
+              ) : null}
+              <Input
+                className="w-full"
+                list="pipeline-inference-model-datalist"
+                value={form.model ?? ''}
+                onChange={(e) => setForm({ ...form, model: e.target.value || null })}
+                disabled={locked}
+                placeholder={
+                  (endpointModels.data?.data ?? []).length > 0
+                    ? 'Or type a different model id…'
+                    : 'e.g. gpt-4o-mini'
+                }
+              />
+              <datalist id="pipeline-inference-model-datalist">
+                {(endpointModels.data?.data ?? []).map((m) => (
+                  <option key={m.id} value={m.id} />
+                ))}
+              </datalist>
+              {form.llm_endpoint_id && endpointModels.isError ? (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Could not load model list from the endpoint; enter a model id manually. ({String(endpointModels.error)})
+                </p>
+              ) : null}
+            </Field>
+          </div>
+        ) : (
+          <>
+            <Field
+              label="LLM endpoint"
+              description={
+                form.benchmark_type === 'swebench'
+                  ? 'Required when “Generate predictions with pipeline LLM” is enabled; otherwise optional for eval-only runs (gold / predictions file).'
+                  : 'Optional for benchmarks that do not invoke an LLM.'
+              }
+            >
+              <Select
+                value={form.llm_endpoint_id ?? NO_LLM_ENDPOINT}
+                onValueChange={(v) =>
+                  setForm({
+                    ...form,
+                    llm_endpoint_id: v === NO_LLM_ENDPOINT ? null : (v as UUID),
+                  })
+                }
+                disabled={locked}
+              >
+                <SelectTrigger className="w-full min-w-0">
+                  <SelectValue placeholder="Select an endpoint (optional)" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    <SelectLabel>Endpoints</SelectLabel>
+                    <SelectItem value={NO_LLM_ENDPOINT}>(none)</SelectItem>
+                    {(endpoints.data ?? []).map((e) => (
+                      <SelectItem key={e.id} value={e.id}>
+                        {e.name}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </Field>
+            <Field
+              label="Inference model"
+              description="Set when this pipeline calls an LLM (e.g. enable SWE-bench “Generate predictions with pipeline LLM”)."
+            >
+              <Input
+                className="w-full"
+                list="pipeline-inference-model-datalist-optional"
+                value={form.model ?? ''}
+                onChange={(e) => setForm({ ...form, model: e.target.value || null })}
+                disabled={locked}
+                placeholder="e.g. gpt-4o-mini"
+              />
+              <datalist id="pipeline-inference-model-datalist-optional">
+                {(endpointModels.data?.data ?? []).map((m) => (
+                  <option key={m.id} value={m.id} />
+                ))}
+              </datalist>
+              {form.llm_endpoint_id && endpointModels.isError ? (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Could not load model list from the endpoint; enter a model id manually. ({String(endpointModels.error)})
+                </p>
+              ) : null}
+            </Field>
+          </>
+        )}
         <div className="w-full space-y-4">
           <BenchmarkParamsForm
             fields={selectedSpec?.param_fields ?? []}

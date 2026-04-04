@@ -131,16 +131,16 @@ function RunDetailPage() {
                     >
                       Execution
                     </h3>
-                    <div className="mt-4 space-y-4">
-                      <div>
-                        <div className="text-xs text-muted-foreground">Status</div>
-                        <div className="mt-1.5">
+                    <dl className="mt-4 space-y-0 divide-y divide-border/60">
+                      <div className="flex items-baseline justify-between gap-3 py-2.5 first:pt-0">
+                        <dt className="shrink-0 text-xs text-muted-foreground">Status</dt>
+                        <dd className="min-w-0 text-right text-sm tabular-nums text-foreground">
                           <RunStatusBadge status={r.status} />
-                        </div>
+                        </dd>
                       </div>
-                      <div>
-                        <div className="text-xs text-muted-foreground">Pipeline</div>
-                        <div className="mt-1.5 text-sm font-medium leading-snug">
+                      <div className="flex items-baseline justify-between gap-3 py-2.5">
+                        <dt className="shrink-0 text-xs text-muted-foreground">Pipeline</dt>
+                        <dd className="min-w-0 text-right text-sm font-medium leading-snug text-foreground">
                           {pipeline.isLoading ? (
                             <span className="text-muted-foreground">Loading…</span>
                           ) : (
@@ -152,30 +152,32 @@ function RunDetailPage() {
                               {pipeline.data?.name ?? r.pipeline_id}
                             </Link>
                           )}
-                        </div>
+                        </dd>
                       </div>
                       {benchmarkLabel ? (
-                        <div>
-                          <div className="text-xs text-muted-foreground">Benchmark</div>
-                          <div className="mt-1.5 font-mono text-sm text-foreground">
+                        <div className="flex items-baseline justify-between gap-3 py-2.5">
+                          <dt className="shrink-0 text-xs text-muted-foreground">Benchmark</dt>
+                          <dd className="min-w-0 text-right font-mono text-sm text-foreground">
                             {benchmarkLabel}
-                          </div>
+                          </dd>
                         </div>
                       ) : null}
                       {r.metadata && Object.keys(r.metadata).length > 0 ? (
-                        <div>
-                          <div className="text-xs text-muted-foreground">Run metadata</div>
-                          <dl className="mt-2 space-y-1.5 text-sm">
-                            {Object.entries(r.metadata).map(([k, v]) => (
-                              <div key={k} className="flex flex-wrap gap-x-2 gap-y-0.5">
-                                <dt className="font-mono text-xs text-muted-foreground">{k}</dt>
-                                <dd className="min-w-0 break-words font-mono text-xs text-foreground">{v}</dd>
-                              </div>
-                            ))}
-                          </dl>
+                        <div className="flex items-baseline justify-between gap-3 py-2.5">
+                          <dt className="shrink-0 text-xs text-muted-foreground">Run metadata</dt>
+                          <dd className="min-w-0 text-right">
+                            <dl className="space-y-1.5 text-sm">
+                              {Object.entries(r.metadata).map(([k, v]) => (
+                                <div key={k} className="flex flex-wrap gap-x-2 gap-y-0.5">
+                                  <span className="font-mono text-xs text-muted-foreground">{k}:</span>
+                                  <span className="min-w-0 break-words font-mono text-xs text-foreground">{v}</span>
+                                </div>
+                              ))}
+                            </dl>
+                          </dd>
                         </div>
                       ) : null}
-                    </div>
+                    </dl>
                   </section>
 
                   <section
