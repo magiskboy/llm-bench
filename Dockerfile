@@ -15,6 +15,7 @@ COPY pyproject.toml uv.lock README.md /app/
 
 ENV UV_NO_DEV=1
 ENV PYTHONPATH=/app
+ENV PATH="/app/.venv/bin:$PATH"
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends docker-cli docker.io ca-certificates git \
@@ -30,4 +31,4 @@ ENV LMBENCH_RUN_MODE=main
 ENV LMBENCH_HOST=0.0.0.0
 ENV LMBENCH_PORT=8000
 
-CMD ["uv", "run", "lmbench", "run"]
+ENTRYPOINT ["uv", "run", "lmbench"]
