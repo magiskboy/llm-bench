@@ -1,13 +1,11 @@
 services:
   app:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    image: ghcr.io/magiskboy/lmbench:0.0.1
     environment:
       LMBENCH_RUN_MODE: main
       LMBENCH_HOST: 0.0.0.0
       LMBENCH_PORT: 8000
-      LMBENCH_DATABASE_URL: sqlite:////data/db.sqlite3
+      LMBENCH_DATABASE_URL: sqlite:///data/db.sqlite3
       LMBENCH_REDIS_URL: redis://redis:6379/0
       LMBENCH_UPLOAD_DIR: /data/lmbench/uploads
       LMBENCH_RUNS_DIR: /data/lmbench/runs
@@ -22,12 +20,10 @@ services:
       - redis
 
   worker:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    image: ghcr.io/magiskboy/lmbench:0.0.1
     environment:
       LMBENCH_RUN_MODE: worker
-      LMBENCH_DATABASE_URL: sqlite:////data/db.sqlite3
+      LMBENCH_DATABASE_URL: sqlite:///data/db.sqlite3
       LMBENCH_REDIS_URL: redis://redis:6379/0
       LMBENCH_UPLOAD_DIR: /data/lmbench/uploads
       LMBENCH_RUNS_DIR: /data/lmbench/runs

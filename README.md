@@ -13,15 +13,13 @@
 
 [uv](https://docs.astral.sh/uv/) is the supported way to install and run this project as a Python package. You need **Python 3.11–3.13** and **Git** (for installs from GitHub).
 
-### Global CLI with `uv tool install`
+### Global CLI
 
-Installs the `lmbench` entry point into uv’s tool environment and adds it to your `PATH` (typically alongside other `uv tool` binaries):
+Installs the `lmbench` via `pip`
 
 ```bash
-uv tool install git+https://github.com/magiskboy/llm-bench.git
+$ pip install https://github.com/magiskboy/lmbench/releases/download/v0.0.1/lmbench-0.0.1-py3-none-any.whl
 ```
-
-To upgrade, run the same `uv tool install` command again with `--force`.
 
 Run the CLI:
 
@@ -30,19 +28,11 @@ lmbench --help
 lmbench run --help
 ```
 
-**`--mode single`:** starts the HTTP app in the main process and a **separate `multiprocessing.Process`** that consumes run ids from a shared `multiprocessing.Queue` and calls `run_pipeline_job` (no Redis/RQ for the job queue). Set `LMBENCH_DATABASE_URL` as usual. Uvicorn **reload is disabled** in this mode.
-
 ## Run LMBench (users — pre-built image)
 
-Use [`docker-compose.prod.yaml`](docker-compose.prod.yaml) to run the published **Docker image** (`nguyenkhacthanh/lmbench:latest`) with **app**, **worker**, and **Redis**. Data is persisted under `./volumes/app/data` on the host.
-
-**Requirements:** Docker and Docker Compose v2.
-
-From the repository root:
-
 ```bash
-docker compose -f docker-compose.prod.yaml pull
-docker compose -f docker-compose.prod.yaml up -d
+docker pull ghcr.io/magiskboy/lmbench:0.0.1
+docker run -dit --name lmbench -p 8000:8000 lmbench:0.0.1
 ```
 
 Then open [http://localhost:8000](http://localhost:8000)
