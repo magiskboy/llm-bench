@@ -27,7 +27,7 @@ fi
 
 OUT_DIR="${ROOT}/build"
 echo "==> Build wheel -> ${OUT_DIR}"
-uv build --wheel --out-dir "${OUT_DIR}" --clear
+uv build --wheel --out-dir "${OUT_DIR}"
 
 echo "==> Done:"
 ls -la "${OUT_DIR}"/*.whl 2>/dev/null || {
